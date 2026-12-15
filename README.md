@@ -2,7 +2,7 @@
 
 [Open the editor](https://hosttik.github.io/Crochet-Scheme-Editor-v2/)
 
-Loopwork is a browser editor for **crochet symbol charts**, not a colour-per-cell grid. This repository implements v2 from scratch with native SVG and browser ES modules. No account or build is needed to use the published editor.
+Loopwork is a browser editor for **crochet symbol charts**, not a colour-per-cell grid. This repository implements v2 from scratch with native SVG and browser ES modules. No account or build is needed to use the published editor. The interface and chart legend are available in English and Russian; switch from the toolbar.
 
 ## A practical workflow
 
@@ -10,9 +10,9 @@ Loopwork is a browser editor for **crochet symbol charts**, not a colour-per-cel
 2. Select **Rounds** or **Rows** and add a row. Pick a stitch and click the canvas. Use **Select** to drag symbols, Shift-click to add to your selection, and **Draw + Shift-click** to replace a symbol in place. Selecting and then choosing a palette symbol also replaces the selection.
 3. Type e.g. `3 dc, 2 ch` or `[dc, ch] x 3` to append stitches in order. **Arrange** explicitly spaces the active row or round. Manual positioning is preserved on append.
 4. Draw one sector, select its symbols, set the total repeats (including the original), and repeat. In rounds the axis is the sole magic-ring symbol, or the chart origin if no unique ring exists. In rows the copies run in the chosen reading direction. One Undo reverses the repeat.
-5. Turn on **Read mode** to step through the rows one at a time. Notes are editable in normal mode. Export a clean SVG, PNG or PDF via **Print**. Save the editable project as JSON for backups or to open it on a different device.
+5. Turn on **Read mode** to step through the rows one at a time; the browser remembers your last reading row for each chart. Notes are editable in normal mode. Export a clean SVG, PNG or PDF via **Print**. Save the editable project as JSON for backups or to open it on a different device.
 
-The panel lists the symbols in the authored sequence and estimates worked stitches and bases using the supported abbreviations. It does **not** infer placement into the previous row, decide whether turning chains count, or certify an instruction as a wearable pattern. Illustrative templates should be checked against the written pattern before use.
+The panel lists the symbols in the authored sequence and estimates worked stitches and bases using the supported abbreviations. It does **not** infer placement into the previous row, decide whether turning chains count, or certify an instruction as a wearable pattern. Illustrative templates should be checked against the written pattern before use. The project is not a migration from v1 and does not have all of its advanced modes. Automatic topology validation and photo conversion are not provided.
 
 ## Saving and versioning
 
@@ -30,7 +30,7 @@ python3 -m http.server 8080
 npm test
 ```
 
-For browser smoke tests use Node 22+, Python is not needed for the test runner, Chromium, and the Playwright package available to Node. Run `node tests/smoke.playwright.mjs` (set `CHROMIUM` if Chromium is not at `/usr/bin/chromium`). The test serves under the actual project subpath rather than just `/`.
+Browser smoke tests require Node 22+, Chromium and the Playwright package (for example `npm install --no-save playwright`). Run `node tests/smoke.playwright.mjs` (set `CHROMIUM` if Chromium is not at `/usr/bin/chromium`). The test serves under the actual project subpath rather than just `/`.
 
 GitHub Pages publishes directly from `main / (root)`. Asset and module references are relative. No old editor code or browser credentials are included.
 

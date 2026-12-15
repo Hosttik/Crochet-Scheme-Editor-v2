@@ -1,7 +1,9 @@
-import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js';
-import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js';
-import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js';
-import {ringCentre,repeated,appendPositions,arcSpan,spreadRing} from './editor-ops.js';
+import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.1.1';
+import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.1.1';
+import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.1.1';
+import {ringCentre,repeated,appendPositions,arcSpan,spreadRing} from './editor-ops.js?v=0.1.1';
+import {getLocale,initLocale,t} from './i18n.js?v=0.1.1';
+initLocale();
 
 const $ = id => document.getElementById(id);
 const on = (id,event,handler) => $(id)?.addEventListener(event,handler);
@@ -13,7 +15,7 @@ const LIMIT=1500;
 const DEFAULT_COLOR='#263e4d';
 const message = (text,error=false) => {
   if (!$('status')) return;
-  $('status').textContent=text;
+  $('status').textContent=t(text);
   $('status').dataset.state=error?'error':'ok';
 };
 const assert = (flag,msg) => {if(!flag) throw new Error(msg);};
@@ -34,7 +36,7 @@ try {
   storageIssue=e.message||'Local storage could not be opened.';
 }
 if(!db || !Array.isArray(db.projects)) db={activeId:null,projects:[]};
-const initial=(kind='granny')=>validateProject(template(kind));
+const initial=(kind='granny')=>validateProject(template(kind,getLocale()));
 let pitem=db.projects.find(x=>x.id===db.activeId)??db.projects[0];
 const initialLibraryEmpty=!pitem;
 if(!pitem) {
@@ -42,7 +44,28 @@ if(!pitem) {
   db.projects.push(pitem);
 }
 db.activeId=pitem.id;
-let project=pitem.project, activeRowId=rootId(project.rows[0]), selected=new Set();
+const READ_KEY='hosttik.crochet-v2.read-progress.v1';
+function readingMark(entry) {
+  try {
+    const saved=JSON.parse(localStorage.getItem(READ_KEY)||'{}');
+    if(saved && typeof saved==='object' && Object.hasOwn(saved,entry.id)
+      && entry.project.rows.some(r=>r.id===saved[entry.id]))return saved[entry.id];
+  } catch { /* optional bookmark, separate from chart autosave */ }
+  return null;
+}
+function rememberReadingMark(){
+  try {
+    const saved=JSON.parse(localStorage.getItem(READ_KEY)||'{}');
+    const markers=Object.create(null);
+    for(const entry of db.projects){
+      if(entry.id===pitem.id)markers[entry.id]=activeRowId;
+      else if(saved && typeof saved==='object' && Object.hasOwn(saved,entry.id)
+        && entry.project.rows.some(r=>r.id===saved[entry.id]))markers[entry.id]=saved[entry.id];
+    }
+    localStorage.setItem(READ_KEY,JSON.stringify(markers));
+  } catch { /* optional bookmark, chart exports remain available */ }
+}
+let project=pitem.project, activeRowId=readingMark(pitem)||rootId(project.rows[0]), selected=new Set();
 let tool='select', type=defaultType, color=DEFAULT_COLOR;
 let grid=checkbox('grid',true), guides=checkbox('guides',true), snap=true;
 let zoom=1, autoFit=true, pan={x:0,y:0}, history=[], future=[], clip=null, gesture=null, pendingFrame=0;
@@ -57,12 +80,12 @@ const current=()=>allStitches().filter(s=>selected.has(s.id));
 const snapPoint=({x,y})=>snap?{x:Math.round(x/10)*10,y:Math.round(y/10)*10}:{x:tidy(x),y:tidy(y)};
 const clock=()=>new Date().toISOString();
 const setButton=(id,active)=>{const e=$(id);if(e)e.disabled=!active;};
-const showError=(e)=>message(e?.message||String(e),true);
+const showError=(e)=>message(t(e?.message||String(e)),true);
 function save(label='Saved on this device') {
   pitem.project=project; pitem.updatedAt=clock();db.activeId=pitem.id;
-  if(storageIssue){staleSave=true;message('Not saved: '+storageIssue+' Download a project file to keep your work.',true);return false;}
+  if(storageIssue){staleSave=true;message(t('Not saved: {reason} Download a project file to keep your work.',{reason:t(storageIssue)}),true);return false;}
   try {library.save(db);staleSave=false;message(label);return true;}
-  catch(e){staleSave=true;message('Not saved: '+e.message,true);return false;}
+  catch(e){staleSave=true;message(t('Not saved: {reason}',{reason:e.message}),true);return false;}
 }
 const snapshot=()=>({project:clone(project),activeRowId,selected:[...selected]});
 function flushText(){
@@ -110,12 +133,12 @@ function listProjects() {
 function helpText() {
   return readMode?'Read mode: focus a row or round. Use Prev / Next to advance.':(tool==='draw'?'Click or tap to place a stitch. Escape returns to Select.':tool==='pan'?'Drag to move around the chart.':'Drag a stitch to move it. Shift+click or drag an empty area to select multiple stitches.');
 }
-function setTool(t){
-  if(readMode&&t!=='pan')return;
-  tool=t;
-  for(const node of document.querySelectorAll('[data-tool]'))node.setAttribute('aria-pressed',String(node.dataset.tool===t));
-  if($('tips'))$('tips').textContent=helpText();
-  svg.dataset.tool=t;requestCanvas();
+function setTool(nextTool){
+  if(readMode&&nextTool!=='pan')return;
+  tool=nextTool;
+  for(const node of document.querySelectorAll('[data-tool]'))node.setAttribute('aria-pressed',String(node.dataset.tool===nextTool));
+  if($('tips'))$('tips').textContent=t(helpText());
+  svg.dataset.tool=nextTool;requestCanvas();
 }
 function chooseColor(newColor) {
   color=newColor;
@@ -124,8 +147,9 @@ function chooseColor(newColor) {
 }
 function refreshSelection(){
   const picked=current();
-  if($('selection-status'))$('selection-status').textContent=picked.length?picked.length+' selected':'No selection';
-  for(const id of ['rotate-left','rotate-right','flip','delete-selection','duplicate-selection','clear-selection'])setButton(id,!!picked.length&&!readMode);
+  if($('selection-status'))$('selection-status').textContent=picked.length?t('{count} selected',{count:picked.length}):t('No selection');
+  for(const id of ['rotate-left','rotate-right','delete-selection','duplicate-selection','clear-selection'])setButton(id,!!picked.length&&!readMode);
+  setButton('flip',!readMode&&picked.some(s=>!['fpdc','bpdc'].includes(s.type)));
   if(picked.length===1 && $('color'))$('color').value=picked[0].color;
   else if($('color'))$('color').value=color;
 }
@@ -146,18 +170,18 @@ function syncInfo() {
   }
   for(const id of ['project-title','row-name','row-note','row-insert'])if($(id))$(id).readOnly=readMode;
   if($('project-mode'))$('project-mode').disabled=readMode;
-  if($('stitch-count'))$('stitch-count').textContent=count()+' symbols';
-  const stats=summarizeRow(active);
+  if($('stitch-count'))$('stitch-count').textContent=t('{count} symbols',{count:count()});
+  const stats=summarizeRow(active,getLocale());
   if($('row-summary')){
-    const name=document.createElement('strong');name.textContent=stats.written||'This row has no symbols yet.';
-    const line=document.createElement('small');line.textContent=stats.count+' symbols · '+stats.inputs+' bases / '+stats.outputs+' worked (estimate)';
+    const name=document.createElement('strong');name.textContent=stats.written||t('This row has no symbols yet.');
+    const line=document.createElement('small');line.textContent=t('{count} symbols · {inputs} bases / {outputs} worked (estimate)',stats);
     $('row-summary').replaceChildren(name,line);
   }
   if($('rows')){
     const list=$('rows');
     const old=new Map([...list.children].map(b=>[b.dataset.rowId,b]));
     project.rows.forEach((r,i)=>{
-      const name=r.name||((project.mode==='rounds'?'Round ':'Row ')+(i+1));
+      const name=r.name||(t(project.mode==='rounds'?'Round':'Row')+' '+(i+1));
       let b=old.get(r.id);
       if(!b){
         b=makeButton('',()=>chooseRow(r.id));b.dataset.rowId=r.id;b.className='row-item';
@@ -165,7 +189,7 @@ function syncInfo() {
       }
       b.firstElementChild.textContent=name;
       b.lastElementChild.textContent=String(r.stitches.length);
-      b.lastElementChild.title=r.stitches.length+' symbols';
+      b.lastElementChild.title=t('{count} symbols',{count:r.stitches.length});
       b.setAttribute('aria-current',r.id===activeRowId?'true':'false');old.delete(r.id);
       if(list.children[i]!==b)list.insertBefore(b,list.children[i]??null);
     });
@@ -177,7 +201,7 @@ function syncInfo() {
       const li=document.createElement('li');
       const badge=document.createElement('span');
       badge.innerHTML='<svg viewBox="-16 -16 32 32" width="23" height="23" aria-hidden="true">'+glyph(p.id)+'</svg>';
-      li.append(badge,document.createTextNode(p.abbr+' · '+p.label+(p.abbrRu?' / '+p.abbrRu:'')));
+      li.append(badge,document.createTextNode(getLocale()==='ru'?(p.abbrRu||p.abbr)+' · '+(p.labelRu||p.label):p.abbr+' · '+p.label+(p.abbrRu?' / '+p.abbrRu:'')));
       return li;
     }));
   }
@@ -188,10 +212,10 @@ function syncInfo() {
   if($('read-current'))$('read-current').textContent=(rowIndex+1)+' / '+project.rows.length;
   setButton('read-prev',rowIndex>0);
   setButton('read-next',rowIndex<project.rows.length-1);
-  if($('tips'))$('tips').textContent=helpText();
+  if($('tips'))$('tips').textContent=t(helpText());
 }
 function sync(){syncInfo();requestCanvas();}
-function chooseRow(id){flushText();activeRowId=id;selected.clear();sync();
+function chooseRow(id){flushText();activeRowId=id;selected.clear();if(readMode)rememberReadingMark();sync();
   const list=$('rows'), item=[...(list?.children||[])].find(el=>el.dataset.rowId===id);
   if(item && list.clientHeight<list.scrollHeight){
     const y=item.getBoundingClientRect(), l=list.getBoundingClientRect();
@@ -202,9 +226,9 @@ function chooseRow(id){flushText();activeRowId=id;selected.clear();sync();
 function switchProject(it){
   if(!it||it.id===pitem.id)return;
   flushText();
-  pitem.project=project; pitem=it; project=it.project; activeRowId=rootId(project.rows[0]);
+  pitem.project=project; pitem=it; project=it.project; activeRowId=readingMark(it)||rootId(project.rows[0]);
   selected.clear();history=[];future=[];readMode=false;document.body.classList.remove('read-mode');$('read-mode')?.setAttribute('aria-pressed','false');
-  setTool('select');fit();sync();save('Opened '+(project.title||'chart'));
+  setTool('select');fit();sync();$('projects-panel')?.hidePopover?.();save(t('Opened {title}',{title:project.title||t('Untitled chart')}));
 }
 function addProject(p,label){
   if(db.projects.length>=30){message('This browser library already has 30 charts. Export a backup and remove a chart before adding another.',true);return;}
@@ -212,7 +236,7 @@ function addProject(p,label){
   db.projects.push(entry);switchProject(entry);save(label);
 }
 function removeProject() {
-  if(!window.confirm('Delete “'+project.title+'” from this browser? Export a backup first if you need it.'))return;
+  if(!window.confirm(t('Delete “{title}” from this browser? Export a backup first if you need it.',{title:project.title})))return;
   const keep=db.projects.filter(i=>i.id!==pitem.id);
   if(!keep.length)keep.push({id:uid(),updatedAt:clock(),project:initial('blank')});
   db.projects=keep;switchProject(keep[0]);save('Removed the chart from this browser');
@@ -237,7 +261,7 @@ function newRow(p,source){
   assert(p.rows.length<100,'A chart can have up to 100 rows or rounds.');
   const i=p.rows.length;
   const n=source?clone(source):{name:'',note:'',stitches:[]};
-  const prefix=p.mode==='rounds'?'Round ':'Row ';
+  const prefix=t(p.mode==='rounds'?'Round':'Row')+' ';
   let label=i+1;while(p.rows.some(v=>v.name===prefix+label))label++;
   n.id=uid();n.name=prefix+label;
   n.direction=p.mode==='rounds'?(p.rows.at(-1)?.direction||'ccw'):p.rows.at(-1)?.direction==='rtl'?'ltr':'rtl';
@@ -249,7 +273,7 @@ function newRow(p,source){
       const x=s.x-c.x,y=s.y-c.y,radius=Math.hypot(x,y),scale=radius>4?(radius+priorRadius-originalRadius+30)/radius:1;
       return {...s,id:uid(),x:p.mode==='rounds'?tidy(c.x+x*scale):s.x,y:p.mode==='rounds'?tidy(c.y+y*scale):tidy(targetY+s.y-sy)};
     });
-    assert(count()+n.stitches.length<=LIMIT,'This would exceed '+LIMIT+' symbols.');
+    assert(count()+n.stitches.length<=LIMIT,t('This would exceed {limit} symbols.',{limit:LIMIT}));
   }
   p.rows.push(n);
   return {rowId:n.id,selection:[]};
@@ -281,8 +305,8 @@ function insertAt(point) {
   if(readMode)return;
   const p=snapPoint(point);
   if(row().stitches.some(s=>s.x===p.x&&s.y===p.y)){message('There is already a stitch here. Turn off snap or use Select to move it.');return;}
-  apply('Added '+paletteById.get(type)?.label,pj=>{
-    assert(count()<LIMIT,'This chart has reached '+LIMIT+' symbols.');
+  apply(t('Added {stitch}',{stitch:getLocale()==='ru'?paletteById.get(type)?.labelRu:paletteById.get(type)?.label}),pj=>{
+    assert(count()<LIMIT,t('This chart has reached {limit} symbols.',{limit:LIMIT}));
     const r=pj.rows.find(r=>r.id===activeRowId)??pj.rows[0];
     const centre=ringCentre(pj);
     const angle=pj.mode==='rounds'&&type!=='mr'?Math.atan2(p.x-centre.x,centre.y-p.y)*180/Math.PI:0;
@@ -298,12 +322,12 @@ function deleteSelected(){
   if(!selected.size||readMode)return;
   apply('Removed selected symbols',p=>{for(const r of p.rows)r.stitches=r.stitches.filter(s=>!selected.has(s.id));return {selection:[]};});
 }
-function copySelected(){const a=current();if(!a.length)return;clip=clone(a);message('Copied '+a.length+' symbols');}
+function copySelected(){const a=current();if(!a.length)return;clip=clone(a);message(t('Copied {count} symbols',{count:a.length}));}
 function pasteSelected(offset=20){
   if(!clip?.length||readMode)return;
   const c=clip;
-  apply('Pasted '+c.length+' symbols',p=>{
-    assert(count()+c.length<=LIMIT,'This would exceed '+LIMIT+' symbols.');
+  apply(t('Pasted {count} symbols',{count:c.length}),p=>{
+    assert(count()+c.length<=LIMIT,t('This would exceed {limit} symbols.',{limit:LIMIT}));
     const target=p.rows.find(r=>r.id===activeRowId)??p.rows[0];
     const added=c.map(s=>({...s,id:uid(),x:tidy(s.x+offset),y:tidy(s.y+offset)}));
     target.stitches.push(...added);
@@ -321,7 +345,7 @@ function groupRepeat(){
   if (new Set(source.map(s=>project.rows.find(r=>r.stitches.some(a=>a.id===s.id))?.id)).size>1){
     message('Select a single row or round before repeating its sector.',true);return;
   }
-  apply('Created '+n+' total repeats',p=>{
+  apply(t('Created {count} total repeats',{count:n}),p=>{
     const ids=new Set(source.map(s=>s.id));
     const r=p.rows.find(r=>r.stitches.some(s=>ids.has(s.id)))??p.rows.find(r=>r.id===activeRowId)??p.rows[0];
     const centre=ringCentre(p);
@@ -331,13 +355,13 @@ function groupRepeat(){
         'This selection is wider than one repeat sector. Select a smaller sector or repeat the whole round.');
       const copies=[];
       for(let i=1;i<n;i++)for(const a of sources)copies.push({...a,id:uid()});
-      assert(count()+copies.length<=LIMIT,'This would exceed '+LIMIT+' symbols.');
+      assert(count()+copies.length<=LIMIT,t('This would exceed {limit} symbols.',{limit:LIMIT}));
       const radius=Math.max(28,...sources.map(a=>Math.hypot(a.x-centre.x,a.y-centre.y)),...p.rows.slice(0,p.rows.indexOf(r)).flatMap(v=>v.stitches.filter(a=>a.type!=='mr').map(a=>Math.hypot(a.x-centre.x,a.y-centre.y)+30)));
       r.stitches=spreadRing([...r.stitches,...copies],centre,r.direction,radius);
     }else{
       const added=repeated(sources,p,r.direction,n,uid);
       assert(added.length>0,'Choose an off-centre sector to repeat.');
-      assert(count()+added.length<=LIMIT,'This would exceed '+LIMIT+' symbols.');
+      assert(count()+added.length<=LIMIT,t('This would exceed {limit} symbols.',{limit:LIMIT}));
       if(p.mode==='rounds'){
         const seen=[...r.stitches];
         for(const a of added){
@@ -356,8 +380,8 @@ function insertSequence(){
   try {
     const arr=parseSequence($('row-insert')?.value||'');
     assert(arr.length>0,'Enter a sequence, for example [dc, ch] x 3.');
-    apply('Added '+arr.length+' symbols from sequence',p=>{
-      assert(count()+arr.length<=LIMIT,'This would exceed '+LIMIT+' symbols.');
+    apply(t('Added {count} symbols from sequence',{count:arr.length}),p=>{
+      assert(count()+arr.length<=LIMIT,t('This would exceed {limit} symbols.',{limit:LIMIT}));
       const i=p.rows.findIndex(r=>r.id===activeRowId), r=p.rows[Math.max(0,i)];
       const list=arr.map(t=>makeStitch(t,0,0,{color}));
       if(r.stitches.length)r.stitches.push(...appendPositions(r.stitches,list,p,r.direction,Math.max(0,i)));
@@ -370,7 +394,7 @@ function insertSequence(){
 function showRead(){
   readMode=!readMode;document.body.classList.toggle('read-mode',readMode);
   $('read-mode')?.setAttribute('aria-pressed',String(readMode));
-  if(readMode){selected.clear();setTool('pan');window.scrollTo(0,0);}
+  if(readMode){activeRowId=readingMark(pitem)||activeRowId;selected.clear();rememberReadingMark();setTool('pan');window.scrollTo(0,0);}
   else setTool('select');
   fit();sync();
 }
@@ -381,6 +405,7 @@ function moveRow(delta) {
 function pointerDown(e){
   if(e.button!==0&&e.button!==1)return;
   flushText();
+  svg.focus({preventScroll:true});
   const point=screenPoint(svg,e.clientX,e.clientY);
   if(!point||!Number.isFinite(point.x))return;
   const target=e.target.closest?.('[data-stitch-id]')?.getAttribute('data-stitch-id');
@@ -460,24 +485,26 @@ function initPalette(){
       if(selected.size&&tool==='select')editSelected('Replaced selected symbols',s=>{s.type=p.id;});
       else setTool('draw');
     });
-    b.className='stitch-button';b.dataset.type=p.id;b.title=p.label+(p.labelRu?' · '+p.labelRu:'')+' ('+p.abbr+')';
-    b.setAttribute('aria-label',p.label);
+    const name=getLocale()==='ru'?(p.labelRu||p.label):p.label;
+    const abbr=getLocale()==='ru'?(p.abbrRu||p.abbr):p.abbr;
+    b.className='stitch-button';b.dataset.type=p.id;b.title=name+' ('+abbr+')';
+    b.setAttribute('aria-label',name);
     b.setAttribute('aria-pressed',String(p.id===type));const ic=document.createElement('span');
     ic.innerHTML='<svg viewBox="-17 -17 34 34" width="31" height="31" aria-hidden="true">'+glyph(p.id)+'</svg>';
-    const lbl=document.createElement('span');lbl.textContent=p.abbr;b.append(ic.firstElementChild,lbl);
+    const lbl=document.createElement('span');lbl.textContent=abbr;b.append(ic.firstElementChild,lbl);
     return b;
   }));
 }
 function renderPrint(){
   flushText();
   const target=document.getElementById('print-output')??document.body.appendChild(Object.assign(document.createElement('section'),{id:'print-output'}));
-  const markup=renderSvgMarkup(project,{legend:true,title:true});
+  const markup=renderSvgMarkup(project,{legend:true,title:false,lang:getLocale()});
   const xml=new DOMParser().parseFromString(markup,'image/svg+xml');
   if(xml.querySelector('parsererror')){message('Could not render the print chart.',true);return false;}
-  const chart=document.importNode(xml.documentElement,true);chart.setAttribute('aria-label','Printable chart');
+  const chart=document.importNode(xml.documentElement,true);chart.setAttribute('aria-label',t('Printable chart'));
   const heading=document.createElement('h1');heading.textContent=project.title;
   const notes=document.createElement('div');notes.className='print-notes';
-  project.rows.forEach(r=>{const p=document.createElement('p');p.textContent=r.name+': '+summarizeRow(r).written+(r.note?' — '+r.note:'');notes.append(p);});
+  project.rows.forEach(r=>{const p=document.createElement('p');p.textContent=r.name+': '+summarizeRow(r,getLocale()).written+(r.note?' — '+r.note:'');notes.append(p);});
   target.replaceChildren(heading,chart,notes);return true;
 }
 function safePrint(){if(renderPrint())window.print();}
@@ -534,12 +561,13 @@ file.addEventListener('change',async()=>{if(!file.files[0])return;try{
   addProject(parseProject(await file.files[0].text()),'Imported as a separate chart');
 }catch(e){showError(e);}finally{file.value='';}});
 button('export-json',()=>{flushText();try{downloadJson(project);message('Downloaded editable project');}catch(e){showError(e);}});
-button('export-svg',()=>{flushText();try{downloadSvg(renderSvgMarkup(project),project.title);message('Downloaded clean SVG');}catch(e){showError(e);}});
-button('export-png',async()=>{flushText();try{await downloadPng(renderSvgMarkup(project),project.title);message('Downloaded PNG');}catch(e){showError(e);}});
+button('export-svg',()=>{flushText();try{downloadSvg(renderSvgMarkup(project,{lang:getLocale()}),project.title);message('Downloaded clean SVG');}catch(e){showError(e);}});
+button('export-png',async()=>{flushText();try{await downloadPng(renderSvgMarkup(project,{lang:getLocale()}),project.title);message('Downloaded PNG');}catch(e){showError(e);}});
 button('print',safePrint);
 button('keyboard-help',()=>{const d=$('shortcut-dialog');if(d?.showModal)d.showModal();});
+document.addEventListener('loopwork:locale',()=>{initPalette();sync();if(!staleSave&&!storageIssue)message('Opened local chart');});
 initPalette();setTool('select');fit();sync();
-if(storageIssue)message('Local save unavailable: '+storageIssue+' Download JSON to keep your work.',true);
+if(storageIssue)message(t('Local save unavailable: {reason} Download JSON to keep your work.',{reason:t(storageIssue)}),true);
 else if(initialLibraryEmpty)save();
 else message('Opened local chart');
 if(E2E)window.crochetTestState=()=>({project:clone(project),activeRowId,count:count(),library:clone(db),storageIssue});

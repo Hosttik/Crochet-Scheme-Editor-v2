@@ -1,4 +1,4 @@
-import { PALETTE } from './model.js';
+import { PALETTE } from './model.js?v=0.1.1';
 
 const NS = 'http://www.w3.org/2000/svg';
 const INK = '#263e4d';
@@ -253,18 +253,27 @@ const escape = text => clean(text).replaceAll('&', '&amp;').replaceAll('<', '&lt
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 
 function wrapTitle(text, width) {
+  if (!text) return [];
   const lines = [];
   let line = '', length = 0;
-  const size = c => /[iIjl.,:; !|']/u.test(c) ? 8 : /[a-z0-9а-я]/u.test(c) && !/[mwжшщю]/u.test(c) ? 14 : 22;
+  const segmenter = typeof Intl.Segmenter === 'function' && new Intl.Segmenter('und', {granularity: 'grapheme'});
+  // Keep the SVG deterministic without a browser measurement pass. Emoji
+  // fonts can occupy more than one em; never split a family or modifier.
+  const size = c => {
+    if (c.length > 1 || /\p{Extended_Pictographic}/u.test(c)) return 28;
+    if (/[iIjl.,:; !|']/u.test(c)) return 8;
+    return /[a-z0-9а-я]/u.test(c) && !/[mwжшщю]/u.test(c) ? 14 : 22;
+  };
   for (const word of text.split(' ')) {
-    const wordLength = Array.from(word).reduce((sum, c) => sum + size(c), 0);
+    const clusters = segmenter ? Array.from(segmenter.segment(word), s => s.segment) : Array.from(word);
+    const wordLength = clusters.reduce((sum, c) => sum + size(c), 0);
     if (line && length + 8 + wordLength > width) {
       lines.push(line);
       line = '';
       length = 0;
     }
     if (line) { line += ' '; length += 8; }
-    for (const c of word) {
+    for (const c of clusters) {
       if (length + size(c) > width) {
         lines.push(line);
         line = '';

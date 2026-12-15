@@ -164,3 +164,47 @@ test('post stitches, back loops, puff and dc3tog use the same palette and parser
   assert.deepEqual(parseSequence('СС3Н, ЛРССН, ИРССН, СБН за ЗП, ПШ3, 3ССНвм'), symbolsOf(row));
   assert.deepEqual(summarizeRow(row), {written: sequence, inputs: 8, outputs: 6, count: 6});
 });
+
+test('Russian starter charts are editable data; switching notation does not translate saved notes', () => {
+  for (const kind of ['blank', 'swatch', 'granny']) {
+    const localized = validateProject(template(kind, 'ru'));
+    const original = template(kind);
+    assert.match(localized.title, /[А-Яа-я]/);
+    localized.rows.forEach((row, i) => {
+      assert.match(row.name, /[А-Яа-я]/);
+      assert.deepEqual(symbolsOf(row), symbolsOf(original.rows[i]));
+      assert.deepEqual(positions(row), positions(original.rows[i]));
+      if (row.stitches.length) {
+        assert.match(row.note, /[А-Яа-я]/);
+        assert.deepEqual(parseSequence(summarizeRow(row, 'ru').written), symbolsOf(row));
+      }
+    });
+  }
+  const row = template('granny', 'ru').rows[0];
+  row.note = 'Моя заметка — keep this text';
+  assert.equal(summarizeRow(row, 'ru').written, 'КА, [3 ССН, 2 ВП] × 4');
+  assert.equal(summarizeRow(row).written, 'MR, [3 dc, 2 ch] × 4');
+  assert.equal(row.note, 'Моя заметка — keep this text');
+});
+
+test('all supported symbols can be read back from Russian shorthand, including multiword labels', () => {
+  const r = rowOf('MR, [dtr, fpdc, bpdc, scblo, puff3, 2 dc3tog, sc, 2 inc, dec, ch, tr, dc, hdc] x 4, sl st');
+  const summary = summarizeRow(r, 'ru');
+  assert.deepEqual(parseSequence(summary.written), symbolsOf(r));
+  assert.match(summary.written, /^КА, \[.*\] × 4, СС$/);
+});
+
+test('front and back post hook directions survive replacing a mirrored symbol', () => {
+  for (const type of ['fpdc', 'bpdc']) {
+    assert.equal(makeStitch(type, 5, 6, {flip: true}).flip, false);
+    const p = newProject({starting: 2});
+    const [post, ordinary] = p.rows[0].stitches;
+    post.flip = ordinary.flip = true;
+    post.type = type;
+    const [loadedPost, loadedOther] = validateProject(p).rows[0].stitches;
+    assert.equal(loadedPost.type, type);
+    assert.equal(loadedPost.flip, false);
+    assert.equal(loadedOther.flip, true);
+    assert.equal(post.flip, true);
+  }
+});

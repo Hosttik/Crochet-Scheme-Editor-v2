@@ -86,7 +86,10 @@ function stitch(id, type, x, y, rotation, color, flip) {
   if (typeof flip !== 'boolean') throw new Error('Invalid symbol flip.');
   return {
     id, type, x: geometry(x, 'x'), y: geometry(y, 'y'), rotation: geometry(rotation, 'rotation'),
-    color: checkColor(color), flip
+    color: checkColor(color),
+    // The hook direction distinguishes front- from back-post stitches. A
+    // mirrored symbol replaced by either post must agree with the legend.
+    flip: type === 'fpdc' || type === 'bpdc' ? false : flip
   };
 }
 
@@ -189,8 +192,8 @@ export function layoutRow(row, mode, rowIndex = 0, rowCount = rowIndex + 1, prev
 // Describe a repeated run of US symbols compactly. Do not invent joins,
 // chain heights, stitch-to-stitch attachments or hidden placements.
 function describe(runs) {
-  if (runs.length > 2 && runs[0] === 'MR') return 'MR, ' + describe(runs.slice(1));
-  if (runs.length > 2 && runs.at(-1) === 'sl st') return describe(runs.slice(0, -1)) + ', sl st';
+  if (runs.length > 2 && ['MR', 'КА'].includes(runs[0])) return runs[0] + ', ' + describe(runs.slice(1));
+  if (runs.length > 2 && ['sl st', 'СС'].includes(runs.at(-1))) return describe(runs.slice(0, -1)) + ', ' + runs.at(-1);
   const count = runs.length;
   for (let span = 1; span <= count / 2; span++) {
     if (count % span) continue;
@@ -201,7 +204,8 @@ function describe(runs) {
   return runs.join(', ');
 }
 
-export function summarizeRow(row) {
+export function summarizeRow(row, lang = 'en') {
+  const abbreviation = lang === 'ru' ? 'abbrRu' : 'abbr';
   let inputs = 0, outputs = 0, run = 0, previous;
   const runs = [];
   for (const {type} of row.stitches) {
@@ -211,10 +215,10 @@ export function summarizeRow(row) {
     outputs += symbol.output;
     if (previous !== symbol) {
       run = 1;
-      runs.push(symbol.abbr);
+      runs.push(symbol[abbreviation]);
       previous = symbol;
     } else {
-      runs[runs.length - 1] = ++run + ' ' + symbol.abbr;
+      runs[runs.length - 1] = ++run + ' ' + symbol[abbreviation];
     }
   }
   return {written: describe(runs), inputs, outputs, count: row.stitches.length};
@@ -280,10 +284,17 @@ export function parseSequence(source) {
 
 const colors = [INK, '#b75440', '#26776f', '#a66329'];
 
-function swatch() {
-  const project = newProject({title: 'Stitch sampler', rows: 5});
+function swatch(lang) {
+  const ru = lang === 'ru';
+  const project = newProject({title: ru ? 'Учебный образец' : 'Stitch sampler', rows: 5});
   // Offset by half a cell to leave the last chain free for the turn.
-  const steps = [
+  const steps = ru ? [
+    ['ch', 'Начальная цепочка', 'Свяжите 15 ВП. Ближайшую к крючку петлю пропустите.'],
+    ['sc', 'Столбики без накида', 'Начните со второй петли от крючка. Вяжите по 1 СБН в каждую петлю цепочки.'],
+    ['hdc', 'Полустолбики с накидом', 'Поверните работу. Сделайте 2 ВП подъёма, затем вяжите по 1 ПССН в каждую петлю. Петли подъёма в счёт не входят.'],
+    ['dc', 'Столбики с накидом', 'Поверните работу. Сделайте 3 ВП подъёма, затем вяжите по 1 ССН в каждую петлю. Петли подъёма в счёт не входят.'],
+    ['sc', 'Кромка из СБН', 'Поверните работу. Сделайте 1 ВП подъёма, затем вяжите по 1 СБН в каждую петлю.']
+  ] : [
     ['ch', 'Foundation', 'Chain 15. Skip the chain nearest the hook.'],
     ['sc', 'Single crochet', 'Work into the second chain from the hook and across.'],
     ['hdc', 'Half double crochet', 'Turn and chain 2. Work in each stitch across.'],
@@ -302,16 +313,23 @@ function swatch() {
 
 // A hand-positioned square, not a circle wearing a different name. Each
 // three-post fan points back to the space between fans on the previous side.
-function granny() {
-  const project = newProject({title: 'Granny square', mode: 'rounds', rows: 4});
+function granny(lang) {
+  const ru = lang === 'ru';
+  const project = newProject({title: ru ? 'Бабушкин квадрат' : 'Granny square', mode: 'rounds', rows: 4});
+  const notes = ru ? [
+    'В кольцо амигуруми свяжите 4 группы по 3 ССН. После каждой группы сделайте 2 ВП. Замкните круг соединительным столбиком. Замыкание на схеме не показано.',
+    'Начните с угла. В каждую угловую арку свяжите 3 ССН, 2 ВП и ещё 3 ССН. В боковые арки вяжите по 3 ССН. Между группами вдоль стороны делайте по 1 ВП. Замкните круг соединительным столбиком.'
+  ] : [
+    'Work the 4 groups into a magic ring. Join with a slip stitch. Joins are not drawn.',
+    'Start in a corner. Work two groups of 3 dc separated by 2 ch in each corner and one group in each side space. Join with a slip stitch.'
+  ];
   const pitch = 39;
   project.rows.forEach((row, i) => {
     const radius = (i + 1) * pitch;
     const color = colors[i];
     if (!i) row.stitches.push(makeStitch('mr', 0, 0, {color}));
-    row.note = !i
-      ? 'Work the 4 groups into a magic ring. Join with a slip stitch. Joins are not drawn.'
-      : 'Start in a corner. Work two groups of 3 dc separated by 2 ch in each corner and one group in each side space. Join with a slip stitch.';
+    if (ru) row.name = 'Круг ' + (i + 1);
+    row.note = notes[i === 0 ? 0 : 1];
     for (let side = 0; side < 4; side++) {
       const angle = -side * Math.PI / 2;
       function add(type, x, y, tilt) {
@@ -333,9 +351,18 @@ function granny() {
   return project;
 }
 
-export function template(kind = 'blank') {
-  if (kind === 'blank') return newProject();
-  if (kind === 'swatch') return swatch();
-  if (kind === 'granny') return granny();
+// Localize starter content only when a chart is created. Switching languages
+// later must never overwrite names or notes the user has edited.
+export function template(kind = 'blank', lang = 'en') {
+  if (kind === 'blank') {
+    const project = newProject();
+    if (lang === 'ru') {
+      project.title = 'Схема без названия';
+      project.rows[0].name = 'Ряд 1';
+    }
+    return project;
+  }
+  if (kind === 'swatch') return swatch(lang);
+  if (kind === 'granny') return granny(lang);
   throw new Error('Unknown chart template.');
 }

@@ -119,8 +119,8 @@ select {
   background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23456155' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") right 8px center / 15px 15px no-repeat !important;
 }
 select option:disabled { display: none; }
-textarea { min-height: 55px; resize: vertical; }
-.field { display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+textarea { min-height: 55px; max-width: 100%; overflow-wrap: anywhere; resize: vertical; }
+.field { display: block; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
 .field > :is(input, select, textarea), .field + :is(select, .inline-actions) { margin-top: 5px; }
 .hint { color: var(--muted); font-size: 12px; line-height: 1.45; }
 .icon-button { padding: 0; width: var(--button); flex: none; }
@@ -391,7 +391,7 @@ details[open] summary .icon { transform: rotate(180deg); }
 
 /* Rows, notes and actions */
 .inspector { border-left: 1px solid var(--line); }
-.inspector section { padding: var(--pad); }
+.inspector section { min-width: 0; padding: var(--pad); }
 .inspector section + section { border-top: 1px solid var(--line); }
 .inspector .panel-top { margin-bottom: 10px; }
 #project-mode { min-width: 90px; width: auto; font-size: 13px; font-weight: 600; }
@@ -559,7 +559,7 @@ noscript { position: fixed; inset: 20% 5% auto; padding: 24px; box-shadow: var(-
   #workspace { height: clamp(280px, 47svh, 510px); }
   .read-mode #workspace { height: clamp(290px, 53svh, 610px); }
   .chart-tools { min-height: 55px; padding-block: 5px; }
-  .inspector { order: 3; border: 0; display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
+  .inspector { order: 3; border: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
   .inspector .row-panel { grid-row: span 2; }
   .read-mode #row-note { min-height: 60px; }
   .read-mode .inspector .row-editor { border-top: 0; }
@@ -617,6 +617,34 @@ noscript { position: fixed; inset: 20% 5% auto; padding: 24px; box-shadow: var(-
   .shortcuts { gap: 9px 6px; }
   kbd { padding-inline: 3px; }
 }
+/* Keep longer Cyrillic stitch names and direction options readable. */
+:lang(ru) #legend:empty::after { content: "Здесь появятся обозначения из схемы."; }
+:lang(ru) .notation { display: none; }
+:lang(ru) .stitch-button:is([data-type="scblo"], [data-type="dc3tog"]) span:last-child {
+  font-size: 11px;
+  line-height: 1.05;
+  letter-spacing: -.025em;
+  white-space: normal;
+  text-wrap: balance;
+}
+:lang(ru) #export-panel button { white-space: normal; }
+:lang(ru) .inspector .fields { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 941px) and (pointer: fine), (min-width: 370px) and (max-width: 600px) {
+  :lang(ru) body:not(.read-mode) .fields .field {
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: 5px;
+    align-items: center;
+  }
+  :lang(ru) .fields .field > :is(input, select) { margin: 0; }
+  :lang(ru) #row-direction { padding-left: 6px; padding-right: 23px !important; background-position: right 4px center !important; }
+}
+@media (min-width: 941px) and (max-width: 1370px) and (pointer: fine) {
+  :lang(ru) #row-direction { font-size: 12px; letter-spacing: -.025em; }
+}
+@media (max-width: 940px) and (min-width: 801px) {
+  :lang(ru) #palette .stitch-button span:last-child { font-size: 10px; letter-spacing: -.03em; }
+}
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
@@ -631,6 +659,7 @@ noscript { position: fixed; inset: 20% 5% auto; padding: 24px; box-shadow: var(-
   body > :not(#print-output) { display: none !important; }
   #print-output { display: block !important; }
   #print-output h1 { margin-bottom: 12pt; font-size: 17pt; overflow-wrap: anywhere; }
+  #print-output:has(> svg > title) h1 { display: none; }
   #print-output img, #print-output > svg { display: block; max-width: 100%; max-height: 72vh; margin: 0 auto 15pt; break-inside: avoid; }
   .print-notes { font-size: 10pt; line-height: 1.5; overflow-wrap: anywhere; }
   .print-notes p { margin-bottom: 6pt; white-space: pre-wrap; }
