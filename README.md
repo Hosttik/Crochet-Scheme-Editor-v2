@@ -4,6 +4,10 @@
 
 Loopwork is a browser editor for **crochet symbol charts**, not a colour-per-cell grid. This repository implements v2 from scratch with native SVG and browser ES modules. No account or build is needed to use the published editor. The interface and chart legend are available in English and Russian; switch from the toolbar.
 
+## Appearance
+
+The editor follows the system’s light or dark appearance. The canvas remains white in both, so a chart’s saved yarn colours and exports are not reinterpreted. See [design and checks](docs/appearance-0.4.md).
+
 ## Editing without starting over
 
 Choose an existing row **above the canvas**. Open **Groups** to change the type or number in one run, insert another group, or remove one. Or edit the same sequence directly, e.g. `[sc, dc] x 7`. A group is a run of the same symbol in working order, regardless of colour.

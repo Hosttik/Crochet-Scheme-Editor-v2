@@ -3,16 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fcfbf8">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f6f9">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#242529">
   <meta name="description" content="Draw crochet charts with stitch symbols, repeat a motif, follow a row at a time and export your pattern. Your projects stay in this browser.">
   <title>Loopwork · Crochet Scheme Editor</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23176953'/%3E%3Cpath fill='none' stroke='white' stroke-width='2' d='M4 13Q13 12 20 27M5 8Q18 6 25 24M7 23Q12 11 25 8M10 26Q16 14 29 13'/%3E%3C/svg%3E">
-  <meta name="application-version" content="0.3.0">
-  <link rel="stylesheet" href="./style.css?v=0.3.0">
-  <script type="module" src="./src/app.js?v=0.3.0"></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2042%2042%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2211%22%20fill%3D%22%230874EA%22%2F%3E%3Cg%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%222.1%22%20stroke-linecap%3D%22round%22%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2222.5%22%20r%3D%2211.5%22%2F%3E%3Cpath%20d%3D%22M7%2018Q14%2017%2023%2012%20M7%2023Q16%2021%2026%2015M8%2027Q19%2025%2028%2018M15%2033Q20%2025%2029%2022%20M20%2034Q25%2027%2029%2027M25%2013%2032%206Q36%205%2035%2010M23%2033Q29%2036%2035%2033%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+  <meta name="application-version" content="0.4.0">
+  <link rel="stylesheet" href="./style.css?v=0.4.0">
+  <script type="module" src="./src/app.js?v=0.4.0"></script>
 </head>
 <body>
   <svg class="icon-sheet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-stitches" viewBox="0 0 24 24"><path d="M4 5l6 6M4 11l6-6M15 5h6M18 5v7M4 16h6M7 16v5"/><ellipse cx="18" cy="18.5" rx="3.5" ry="2.25"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 19V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
@@ -22,6 +24,7 @@
     <symbol id="i-select" viewBox="0 0 24 24"><path d="m4 3 16 10-7 1-4 7Z"/></symbol>
     <symbol id="i-pan" viewBox="0 0 24 24"><path d="M7.5 12V5a1.7 1.7 0 0 1 3.4 0v5-6.5a1.7 1.7 0 0 1 3.4 0v6.7V5a1.7 1.7 0 0 1 3.4 0v6-3a1.7 1.7 0 0 1 3.4 0v6a8 8 0 0 1-8 8c-3 0-5-1.6-7-4l-3.5-5a1.8 1.8 0 0 1 2.7-2.3l2.2 2.6Z"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14V2m-4.5 4.5L12 2l4.5 4.5M7 9H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
@@ -40,29 +43,53 @@
     <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6Zm11-3h1"/></symbol>
     <symbol id="i-thread" viewBox="0 0 24 24"><path d="M3 18c4-5 6-9 11-9 8 0 7 9 1 9C10 18 9 6 16 4c3-1 6 1 5 4M3 6l3 3"/></symbol>
     <symbol id="i-new" viewBox="0 0 24 24"><path d="M5 21V3h9l5 5v4m-5-9v5h5m-8 9h10m-5-5v10"/><path d="M5 21h7"/></symbol>
-    <symbol id="i-start-rows" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16M7 3v4m10 3v4M7 17v4"/></symbol>
-    <symbol id="i-start-free" viewBox="0 0 24 24"><path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m13-5v4a1 1 0 0 1-1 1h-4"/><path d="M12 9v6M9 12h6"/></symbol>
-    <symbol id="i-start-rounds" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 10v4m-2-2h4"/></symbol>
-    <symbol id="i-start-granny" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M11 12h2"/></symbol>
+    <symbol id="i-start-rows" viewBox="0 0 36 36">
+      <path d="M4 5l6 6m0-6-6 6m11-6 6 6m0-6-6 6m11-6 6 6m0-6-6 6"/>
+      <path d="M4 16h6m-3 0v7m8-7h6m-3 0v7m8-7h6m-3 0v7"/>
+      <ellipse cx="7" cy="29" rx="4" ry="2"/><ellipse cx="18" cy="29" rx="4" ry="2"/><ellipse cx="29" cy="29" rx="4" ry="2"/>
+    </symbol>
+    <symbol id="i-start-free" viewBox="0 0 36 36">
+      <path d="M11 4H6a2 2 0 0 0-2 2v5m21-7h5a2 2 0 0 1 2 2v5M4 25v5a2 2 0 0 0 2 2h5m21-7v5a2 2 0 0 1-2 2h-5"/>
+      <path d="M11 25c-4-9 10-10 5-2-3 5-6-1-2-8s9-7 12-4M22 16l5 5m0-5-5 5"/>
+    </symbol>
+    <symbol id="i-start-rounds" viewBox="0 0 36 36">
+      <circle cx="18" cy="18" r="5"/>
+      <path d="M14 4h8m-4 0v6m-4 22h8m-4 0v-6M4 14v8m0-4h6m22-4v8m0-4h-6"/>
+      <path transform="rotate(45 18 18)" d="M14 4h8m-4 0v6m-4 22h8m-4 0v-6M4 14v8m0-4h6m22-4v8m0-4h-6"/>
+    </symbol>
+    <symbol id="i-start-granny" viewBox="0 0 36 36">
+      <rect x="14" y="14" width="8" height="8" rx="3"/>
+      <path d="M12 4h4m-2 0v6m6-6h4m-2 0v6M12 32h4m-2 0v-6m6 6h4m-2 0v-6M4 12v4m0-2h6m-6 6v4m0-2h6M32 12v4m0-2h-6m6 6v4m0-2h-6"/>
+      <circle cx="6" cy="6" r="2.5"/><circle cx="30" cy="6" r="2.5"/><circle cx="6" cy="30" r="2.5"/><circle cx="30" cy="30" r="2.5"/>
+    </symbol>
     <symbol id="i-build" viewBox="0 0 24 24"><path d="M3 5h10M3 12h8M3 19h8m7-16v8m-4-4h8m-7 11 2 2 5-6"/></symbol>
     <symbol id="i-brush" viewBox="0 0 24 24"><path d="m11 10 8-7a2 2 0 0 1 2.8 2.8l-7 8M9 12l2-2 4 4-2 2m-4-4c-4-.4-2 4-7 7 3 2 10 2 11-3Z"/></symbol>
   </svg>
 
   <header class="topbar">
     <h1 class="brand">
-      <svg class="brand-mark" viewBox="0 0 46 40" fill="none" aria-hidden="true">
-        <circle cx="18.5" cy="21" r="16.5" fill="#176953"/>
-        <g stroke="#fffcf5" stroke-width="1.85" stroke-linecap="round">
-          <path d="M9 33Q17 16 34 15M5 29Q15 11 31 11M14 36Q20 22 35 20M3 22Q14 7 26 7"/>
-          <path d="M18.5 30Q24 31 26 35M21.5 26.5Q28 27 31 31M26 23Q32 24 34 26"/>
+      <svg class="brand-mark" viewBox="0 0 42 42" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="spool" x1="20" y1="0" x2="20" y2="42" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#35AAFF"/><stop offset="1" stop-color="#0755D9"/>
+          </linearGradient>
+          <linearGradient id="thread" x1="8" y1="9" x2="31" y2="35" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#fff"/><stop offset="1" stop-color="#CCECFF"/>
+          </linearGradient>
+        </defs>
+        <rect x="1" y="1" width="40" height="40" rx="11" fill="url(#spool)" stroke="#0368DB" stroke-opacity=".22"/>
+        <g stroke="url(#thread)" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="18" cy="22.5" r="11.5"/>
+          <path d="M7.2 18.3Q14.2 16.8 22.8 11.9M6.5 22.7Q15.5 21.3 26.4 14.7M7.3 26.9Q19.1 24.7 28.5 18"/>
+          <path d="M11 31.4Q12.4 28 16.3 24.2 M15.1 33.6Q19.6 24.8 29.5 21.9M20.1 33.5Q24.3 27.1 28.7 26.8"/>
+          <path d="M25.2 12.9 31.3 6.8Q34.2 4.5 35 8.3T31.7 11.3" stroke-width="2.25"/>
+          <path d="M23 33C30 31.6 30 36.6 35 32.7"/>
         </g>
-        <path d="M25 35q4-3 10 0 5 3 9-1" stroke="#176953" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M29 12 38 3c3-3 7 1 4 4l-2 1" stroke="#bb5734" stroke-width="2.7" stroke-linecap="round"/>
       </svg>
       <span>Loopwork</span>
     </h1>
     <button class="primary edit-only" id="quick-start" aria-haspopup="dialog" aria-label="New chart" title="New chart">
-      <svg class="icon" aria-hidden="true"><use href="#i-new"/></svg>
+      <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
       <span class="wide-label">New chart</span>
     </button>
     <button class="soft project-trigger edit-only" id="project-toggle" popovertarget="projects-panel" aria-label="Projects" title="Projects on this device">
@@ -80,9 +107,8 @@
       <span class="wide-label edit-only">Read mode</span><span class="reading-only">Done</span>
     </button>
     <button class="outlined" id="export-toggle" popovertarget="export-panel" aria-label="Export" title="Export chart or save an editable copy">
-      <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+      <svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>
       <span class="wide-label">Export</span>
-      <svg class="icon mini wide-label" aria-hidden="true"><use href="#i-chevron"/></svg>
     </button>
   </header>
 
@@ -137,7 +163,7 @@
     <aside class="library" aria-label="Stitch library">
       <section class="palette-panel edit-only" aria-labelledby="library-title">
         <div class="panel-top">
-          <h2 id="library-title">Stitches</h2>
+          <h2 id="library-title"><svg class="icon" aria-hidden="true"><use href="#i-stitches"/></svg>Stitches</h2>
           <span class="notation" title="US crochet terminology">US</span>
         </div>
         <div id="palette" role="group" aria-label="Choose a stitch to draw or replace selected symbols"></div>

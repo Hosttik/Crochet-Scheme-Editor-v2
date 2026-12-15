@@ -1,11 +1,11 @@
-import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.3.0';
-import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.3.0';
-import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.3.0';
-import {ringCentre,repeated,appendPositions,arcSpan,spreadRing} from './editor-ops.js?v=0.3.0';
-import {getLocale,initLocale,t} from './i18n.js?v=0.3.0';
-import {createQuickProject,parseRowLines,previewCounts} from './quickstart.js?v=0.3.0';
-import {makeLineBar} from './line-bar.js?v=0.3.0';
-import {nextRowName,copyFlatPositions,emptyRowY} from './row-edit.js?v=0.3.0';
+import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.4.0';
+import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.4.0';
+import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.4.0';
+import {ringCentre,repeated,appendPositions,arcSpan,spreadRing} from './editor-ops.js?v=0.4.0';
+import {getLocale,initLocale,t} from './i18n.js?v=0.4.0';
+import {createQuickProject,parseRowLines,previewCounts} from './quickstart.js?v=0.4.0';
+import {makeLineBar} from './line-bar.js?v=0.4.0';
+import {nextRowName,copyFlatPositions,emptyRowY} from './row-edit.js?v=0.4.0';
 initLocale();
 
 const $ = id => document.getElementById(id);
@@ -148,7 +148,7 @@ function helpText() {
 function setTool(nextTool){
   if(readMode&&nextTool!=='pan')return;
   tool=nextTool;
-  for(const node of document.querySelectorAll('[data-tool]'))node.setAttribute('aria-pressed',String(node.dataset.tool===nextTool));
+  for(const node of document.querySelectorAll('button[data-tool]'))node.setAttribute('aria-pressed',String(node.dataset.tool===nextTool));
   if($('tips'))$('tips').textContent=t(helpText());
   svg.dataset.tool=nextTool;requestCanvas();
 }
@@ -223,6 +223,8 @@ function syncInfo() {
   setButton('undo',history.length>0&&!readMode);setButton('redo',future.length>0&&!readMode);
   setButton('remove-row',project.rows.length>1&&!readMode);setButton('row-copy',!readMode);
   const rowIndex=project.rows.findIndex(r=>r.id===activeRowId);
+  $('read-mode')?.setAttribute('aria-label',t(readMode?'Done: exit read mode':'Read mode'));
+  $('read-mode')?.setAttribute('title',t(readMode?'Done: exit read mode':'Follow the chart one row at a time'));
   if($('read-current'))$('read-current').textContent=(rowIndex+1)+' / '+project.rows.length;
   setButton('read-prev',rowIndex>0);
   setButton('read-next',rowIndex<project.rows.length-1);
@@ -562,7 +564,7 @@ function initPalette(){
     const name=getLocale()==='ru'?(p.labelRu||p.label):p.label;
     const abbr=getLocale()==='ru'?(p.abbrRu||p.abbr):p.abbr;
     b.className='stitch-button';b.dataset.type=p.id;b.title=name+' ('+abbr+')';
-    b.setAttribute('aria-label',name);
+    b.setAttribute('aria-label',abbr+' · '+name);
     b.setAttribute('aria-pressed',String(p.id===type));const ic=document.createElement('span');
     ic.innerHTML='<svg viewBox="-17 -17 34 34" width="31" height="31" aria-hidden="true">'+glyph(p.id)+'</svg>';
     const lbl=document.createElement('span');lbl.textContent=abbr;b.append(ic.firstElementChild,lbl);
@@ -595,7 +597,7 @@ if(globalThis.ResizeObserver)new ResizeObserver(()=>{if(autoFit)fit();else reque
 window.addEventListener('pagehide',flushText);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushText();});
 window.addEventListener('beforeunload',e=>{flushText();if(staleSave||lineBar.dirty()){e.preventDefault();e.returnValue='';}});
-for(const b of document.querySelectorAll('[data-tool]'))b.addEventListener('click',()=>setTool(b.dataset.tool));
+for(const b of document.querySelectorAll('button[data-tool]'))b.addEventListener('click',()=>setTool(b.dataset.tool));
 draftText('project-title',v=>{project.title=limited(v)||'Untitled chart';});
 on('project-list','change',e=>switchProject(db.projects.find(p=>p.id===e.target.value)));
 button('new-project',()=>{try{addProject(initial($('template-select')?.value||'blank'),'Created a new chart');}catch(e){showError(e);}});

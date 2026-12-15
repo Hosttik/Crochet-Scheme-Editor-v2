@@ -1,4 +1,4 @@
-import { PALETTE } from './model.js?v=0.3.0';
+import { PALETTE } from './model.js?v=0.4.0';
 
 const NS = 'http://www.w3.org/2000/svg';
 const INK = '#263e4d';

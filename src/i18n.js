@@ -102,6 +102,7 @@ const MESSAGES = Object.freeze({
   'Read mode': 'Чтение',
   'Follow the chart one row at a time': 'Читать схему по одному ряду',
   'Done': 'Готово',
+  'Done: exit read mode': 'Готово: выйти из режима чтения',
   'Export': 'Экспорт',
   'Export chart or save an editable copy': 'Экспортировать схему или сохранить редактируемую копию',
   'Close projects': 'Закрыть проекты',
@@ -361,8 +362,11 @@ function applyLocale() {
   label.textContent = russian ? 'EN' : 'RU';
   label.lang = russian ? 'en' : 'ru';
   const action = russian ? 'Переключить интерфейс на английский' : 'Switch interface to Russian';
-  toggle.setAttribute('aria-label', action);
+  toggle.setAttribute('aria-label', label.textContent + ' · ' + action);
   toggle.title = action;
+  // Keep the visible short caption in each spoken command for voice control.
+  doc.getElementById('read-prev')?.setAttribute('aria-label', t('Prev') + ' · ' + t('Previous row'));
+  doc.getElementById('read-next')?.setAttribute('aria-label', russian ? t('Next') + ' · ' + t('Next row') : t('Next row'));
   doc.dispatchEvent(new doc.defaultView.CustomEvent('loopwork:locale', {bubbles: true, detail: {locale}}));
 }
 

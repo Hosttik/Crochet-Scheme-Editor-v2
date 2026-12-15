@@ -1,5 +1,11 @@
 # Changes
 
+## 0.4.0
+
+- A macOS-inspired editor shell with adaptive light and dark appearance, redesigned dialogs, popovers, toolbars, and reading mode.
+- White chart paper and original authored colours in either appearance; unchanged portable project data and SVG artwork.
+- Responsive tools for phone and tablet, clearer keyboard focus, and voice-control labels that include the visible command.
+
 ## 0.3.0
 
 - Edit an existing row or round directly above the chart, with a visual group editor or RU/EN sequence input. Keep same-length layout and colours; explicitly confirm a changed layout. Undo the whole edit at once.
