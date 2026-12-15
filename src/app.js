@@ -1,11 +1,11 @@
-import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.4.0';
-import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.4.0';
-import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.4.0';
-import {ringCentre,repeated,appendPositions,arcSpan,spreadRing} from './editor-ops.js?v=0.4.0';
-import {getLocale,initLocale,t} from './i18n.js?v=0.4.0';
-import {createQuickProject,parseRowLines,previewCounts} from './quickstart.js?v=0.4.0';
-import {makeLineBar} from './line-bar.js?v=0.4.0';
-import {nextRowName,copyFlatPositions,emptyRowY} from './row-edit.js?v=0.4.0';
+import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.5.0';
+import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.5.0';
+import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.5.0';
+import {ringCentre,repeated,appendPositions,arcSpan,spreadRing,safePaste,guardRepeat,guardRoundLayout} from './editor-ops.js?v=0.5.0';
+import {getLocale,initLocale,t} from './i18n.js?v=0.5.0';
+import {createQuickProject,parseRowLines,previewCounts} from './quickstart.js?v=0.5.0';
+import {makeLineBar} from './line-bar.js?v=0.5.0';
+import {nextRowName,copyFlatPositions,emptyRowY} from './row-edit.js?v=0.5.0';
 initLocale();
 
 const $ = id => document.getElementById(id);
@@ -131,8 +131,8 @@ function apply(label,fn) {
     sync();save(label);return true;
   } catch(e){showError(e);return false;}
 }
-function undo(){flushText();if(!history.length)return;lineBar.reset();future.push(snapshot());restore(history.pop());save('Undid last change');}
-function redo(){flushText();if(!future.length)return;lineBar.reset();history.push(snapshot());restore(future.pop());save('Redid last change');}
+function undo(){flushText();if(!history.length)return;future.push(snapshot());restore(history.pop());save('Undid last change');}
+function redo(){flushText();if(!future.length)return;history.push(snapshot());restore(future.pop());save('Redid last change');}
 function requestCanvas() {
   if($('zoom-level'))$('zoom-level').textContent=Math.round(zoom*100)+'%';
   if(!pendingFrame)pendingFrame=requestAnimationFrame(()=>{pendingFrame=0;renderCanvas(svg,displayChart(),canvasState());});
@@ -150,20 +150,43 @@ function setTool(nextTool){
   tool=nextTool;
   for(const node of document.querySelectorAll('button[data-tool]'))node.setAttribute('aria-pressed',String(node.dataset.tool===nextTool));
   if($('tips'))$('tips').textContent=t(helpText());
-  svg.dataset.tool=nextTool;requestCanvas();
+  svg.dataset.tool=nextTool;refreshSelection();requestCanvas();
 }
+// A brush stroke stays selected for transforms. Only Select makes the
+// swatch a chart edit; the next brush colour is independent of history.
+const editingColor=()=>tool==='select'&&selected.size>0&&!readMode;
 function chooseColor(newColor) {
-  color=newColor;
-  if(selected.size&&!readMode)apply('Colour updated',p=>{for(const r of p.rows) for(const s of r.stitches) if(selected.has(s.id))s.color=color;});
-  else refreshSelection();
+  if(readMode)return;
+  if(editingColor()){
+    if(current().some(s=>s.color.toLowerCase()!==newColor))
+      editSelected('Colour updated',s=>{s.color=newColor;});
+  } else {
+    color=newColor;
+    refreshSelection();
+  }
 }
 function refreshSelection(){
   const picked=current();
   if($('selection-status'))$('selection-status').textContent=picked.length?t('{count} selected',{count:picked.length}):t('No selection');
   for(const id of ['rotate-left','rotate-right','delete-selection','duplicate-selection','clear-selection'])setButton(id,!!picked.length&&!readMode);
   setButton('flip',!readMode&&picked.some(s=>!['fpdc','bpdc'].includes(s.type)));
-  if(picked.length===1 && $('color'))$('color').value=picked[0].color;
-  else if($('color'))$('color').value=color;
+  const swatch=$('color');
+  if(swatch){
+    const editing=editingColor()&&picked.length>0;
+    const value=editing?picked[0].color.toLowerCase():color;
+    const mixed=editing&&picked.some(s=>s.color.toLowerCase()!==value);
+    const label=t(mixed?'Mixed colors':editing?'Selection color':'Brush color');
+    // A native picker emits no change for its initial value. In a mixed
+    // selection start off the preset palette so any yarn preset can be applied.
+    swatch.value=mixed?'#808080':value;
+    swatch.toggleAttribute('data-mixed',mixed);
+    swatch.setAttribute('aria-label',label);
+    const field=swatch.closest('label');
+    if(field){
+      field.title=mixed?t('Selection color')+' · '+label:label;
+      field.querySelector('span').textContent=label;
+    }
+  }
 }
 function makeButton(text,action){
   const btn=document.createElement('button');btn.type='button';btn.textContent=text;btn.addEventListener('click',action);return btn;
@@ -255,6 +278,7 @@ function removeProject() {
   if(!window.confirm(t('Delete “{title}” from this browser? Export a backup first if you need it.',{title:project.title})))return;
   const keep=db.projects.filter(i=>i.id!==pitem.id);
   if(!keep.length)keep.push({id:uid(),updatedAt:clock(),project:initial('blank')});
+  lineBar.removeProject(pitem.id);
   lastBuild.delete(pitem.id);db.projects=keep;switchProject(keep[0]);save('Removed the chart from this browser');
 }
 const linearY=emptyRowY;
@@ -262,7 +286,7 @@ function arrangeOne(p,r,i) {
   const a=layoutRow(r,p.mode,i,p.rows.length,p.rows.slice(0,i));
   if(p.mode==='rows'){
     const y=linearY(p,i);a.stitches=a.stitches.map(s=>({...s,y}));
-  }
+  }else guardRoundLayout(p,i,a.stitches);
   return a;
 }
 function newRow(p,source){
@@ -379,7 +403,7 @@ function pasteSelected(offset=20){
   apply(t('Pasted {count} symbols',{count:c.length}),p=>{
     assert(count()+c.length<=LIMIT,t('This would exceed {limit} symbols.',{limit:LIMIT}));
     const target=p.rows.find(r=>r.id===activeRowId)??p.rows[0];
-    const added=c.map(s=>({...s,id:uid(),x:tidy(s.x+offset),y:tidy(s.y+offset)}));
+    const added=safePaste(c,p,uid,offset);
     target.stitches.push(...added);
     return {selection:added.map(s=>s.id)};
   });
@@ -395,10 +419,11 @@ function groupRepeat(){
   if (new Set(source.map(s=>project.rows.find(r=>r.stitches.some(a=>a.id===s.id))?.id)).size>1){
     message('Select a single row or round before repeating its sector.',true);return;
   }
-  apply(t('Created {count} total repeats',{count:n}),p=>{
+  const repeatedOk=apply(t('Created {count} total repeats',{count:n}),p=>{
     const ids=new Set(source.map(s=>s.id));
     const r=p.rows.find(r=>r.stitches.some(s=>ids.has(s.id)))??p.rows.find(r=>r.id===activeRowId)??p.rows[0];
     const centre=ringCentre(p);
+    const existing=r.stitches.slice();
     const distribute=p.mode==='rounds'&&arcSpan(sources,centre)>=Math.PI*2/n-1e-4;
     if(distribute){
       assert(r.stitches.every(a=>a.type==='mr'||ids.has(a.id)),
@@ -412,25 +437,19 @@ function groupRepeat(){
       const added=repeated(sources,p,r.direction,n,uid);
       assert(added.length>0,'Choose an off-centre sector to repeat.');
       assert(count()+added.length<=LIMIT,t('This would exceed {limit} symbols.',{limit:LIMIT}));
-      if(p.mode==='rounds'){
-        const seen=[...r.stitches];
-        for(const a of added){
-          assert(!seen.some(b=>Math.hypot(a.x-b.x,a.y-b.y)<8),'A repeated symbol would overlap. Select a smaller or wider-spaced sector.');
-          seen.push(a);
-        }
-      }
       r.stitches.push(...added);
     }
+    guardRepeat(p,r,distribute ? r.stitches : r.stitches.slice(existing.length),distribute ? [] : existing);
     return {rowId:r.id,selection:[]};
   });
-  fit();
+  if(repeatedOk)fit();
 }
 function insertSequence(){
   if(readMode)return;
   try {
     const arr=parseSequence($('row-insert')?.value||'');
     assert(arr.length>0,'Enter a sequence, for example [dc, ch] x 3.');
-    apply(t('Added {count} symbols from sequence',{count:arr.length}),p=>{
+    const inserted=apply(t('Added {count} symbols from sequence',{count:arr.length}),p=>{
       assert(count()+arr.length<=LIMIT,t('This would exceed {limit} symbols.',{limit:LIMIT}));
       const i=p.rows.findIndex(r=>r.id===activeRowId), r=p.rows[Math.max(0,i)];
       const list=arr.map(t=>makeStitch(t,0,0,{color}));
@@ -438,7 +457,10 @@ function insertSequence(){
       else {r.stitches.push(...list);p.rows[Math.max(0,i)]=arrangeOne(p,r,Math.max(0,i));}
       return {selection:[]};
     });
-    if($('row-insert'))$('row-insert').value='';
+    if(inserted){
+      $('row-insert').value='';
+      if(autoFit)fit();
+    }
   } catch(e){showError(e);}
 }
 function showRead(){
@@ -527,13 +549,20 @@ function pointerUp(e,cancel=false) {
   requestCanvas();
 }
 function key(e) {
-  const el=e.target,k=e.key.toLowerCase(), mod=e.ctrlKey||e.metaKey;
+  if(e.isComposing)return;
+  // Use physical shortcuts with a Cyrillic layout; keep Latin mappings (e.g. AZERTY).
+  const physical=/^\p{Script=Cyrillic}$/u.test(e.key)&&/^Key([A-Z])$/.exec(e.code);
+  const el=e.target,k=(physical?physical[1]:e.key).toLowerCase(), mod=e.ctrlKey||e.metaKey;
   if(mod&&k==='s'){e.preventDefault();flushText();try{downloadJson(project);}catch(ex){showError(ex);}return;}
   if(k==='escape'&&!el?.closest?.('dialog,[role="dialog"]')){
+    // Native menus handle their own Escape. Closing a menu is not cancelling
+    // the row draft underneath it.
+    if(CSS.supports('selector(:popover-open)')&&document.querySelector(':popover-open'))return;
     if(lineBar.escape()){e.preventDefault();return;}
     selected.clear();setTool('select');sync();return;
   }
-  if(el?.closest?.('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))return;
+  const swatchKey=el===$('color')&&(mod?['z','y']:['v','b','h']).includes(k);
+  if(!swatchKey&&el?.closest?.('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))return;
   if(mod&&k==='z'){e.preventDefault();if(!readMode)(e.shiftKey?redo:undo)();}
   else if(mod&&k==='y'){e.preventDefault();if(!readMode)redo();}
   else if(mod&&k==='c'){if(selected.size){e.preventDefault();copySelected();}}
@@ -798,6 +827,10 @@ function confirmBuild(){
       $('build-dialog')?.close();fit();
       // Keep the command visible after completing the operation on mobile.
       $('quick-build')?.focus({preventScroll:true});
+    }else if($('status')?.dataset.state==='error'){
+      // Report a rejected layout in the open dialog, not behind its backdrop.
+      preview('build-preview',$('status').textContent,true);
+      setButton('build-confirm',false);
     }
   }catch(e){preview('build-preview',e.message,true);}
 }

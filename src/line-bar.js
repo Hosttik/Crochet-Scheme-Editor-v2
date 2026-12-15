@@ -1,23 +1,98 @@
-import {PALETTE,makeStitch,summarizeRow,parseSequence} from './model.js?v=0.4.0';
-import {signature,editRow,rowPlan,groupTypes,groupFormula,nextRowName} from './row-edit.js?v=0.4.0';
-import {getLocale,t} from './i18n.js?v=0.4.0';
+import {PALETTE,makeStitch,summarizeRow,parseSequence} from './model.js?v=0.5.0';
+import {editRow,rowPlan,groupTypes,groupFormula,nextRowName} from './row-edit.js?v=0.5.0';
+import {getLocale,t} from './i18n.js?v=0.5.0';
 
 const byId = id => document.getElementById(id);
 const notations = new Map(PALETTE.map(p=>[p.id,p]));
 const label = type => notations.get(type)[getLocale()==='ru'?'abbrRu':'abbr'];
 
-// Drafts live only in this strip. They never enter history, exports or storage
-// before an explicit commit. A project/row switch invalidates the entire draft.
+// Comparing only symbol types would miss a move, rotation or recolour. Notes
+// and names are independent edits, and must not destroy a pending formula.
+const revision = (project,row) => JSON.stringify([project.mode,row.direction,row.stitches]);
+
+// Drafts live only in this strip, never in project history, exports or storage.
+// Copies and imported files can reuse every row ID, so scope by library entry.
 export function makeLineBar({state,chooseRow,apply,copy,newRow,arrangeOne,fit,glyph,alert,focusCanvas}) {
   const selector = byId('line-row'), input=byId('line-input'), preview=byId('line-preview');
   const copyButton=byId('line-copy'), add=byId('line-add'), pad=byId('line-pad'), save=byId('line-apply');
   const groups=byId('line-groups'), strip=byId('run-strip'), kinds=byId('run-kind'), number=byId('run-count');
   let context=null, pristine='', dirty=false, expanded=false, runs=[], current=0, countError=false;
-  let previousOptions=null, previousLang=null;
+  const drafts=new Map(), discarded=new Map();
+  let previousOptions=null, previousLang=null, notice=false;
+  let textStart='', typed=false, retained=false;
+  function setFormula(value,fromDraft=false) {
+    input.value=textStart=value;
+    typed=false;
+    // A literal '14 СБН' typed in English may equal the Russian default.
+    // Changing language is not an edit or a request to cancel that draft.
+    retained=fromDraft;
+  }
   const target=()=>{
     const s = state();
     return {...s, index:s.project.rows.findIndex(r=>r.id===s.row.id)};
   };
+  function forget({itemId,id}) {
+    const saved=drafts.get(itemId);
+    if(saved?.delete(id)&&!saved.size)drafts.delete(itemId);
+  }
+  function removeProject(itemId) {
+    drafts.delete(itemId);
+    discarded.delete(itemId);
+  }
+  // Check inactive rows too, e.g. a selection can span several rows. Once
+  // invalidated, a draft cannot be revived by undoing the conflicting change.
+  function validateDrafts(itemId,project) {
+    const saved=drafts.get(itemId), lost=discarded.get(itemId)||new Set();
+    if(!saved&&!lost.size)return;
+    const rows=new Map(project.rows.map(r=>[r.id,r]));
+    for(const id of lost)if(!rows.has(id))lost.delete(id);
+    for(const [id,draft] of saved||[]){
+      const row=rows.get(id);
+      if(row&&draft.revision===revision(project,row))continue;
+      forget({itemId,id});
+      if(row)lost.add(id);
+    }
+    if(lost.size)discarded.set(itemId,lost);
+    else discarded.delete(itemId);
+  }
+  function markDrafts() {
+    const saved=drafts.get(context.itemId);
+    const mark=(option,pending)=>{
+      if(pending){
+        option.label='•\u2009'+option.text;
+        option.setAttribute('aria-label',option.text+' · '+t('Draft'));
+      }else{
+        option.removeAttribute('label');
+        option.removeAttribute('aria-label');
+      }
+    };
+    for(const option of byId('project-list')?.options||[])mark(option,drafts.has(option.value));
+    for(const option of selector.options)mark(option,saved?.has(option.value));
+    const active=selector.selectedOptions[0];
+    selector.title=active?.getAttribute('aria-label')||active?.text||'';
+    for(const button of byId('rows')?.children||[]){
+      const pending=saved?.has(button.dataset.rowId);
+      button.toggleAttribute('data-draft',!!pending);
+      if(pending)button.setAttribute('aria-description',t('Draft'));
+      else button.removeAttribute('aria-description');
+    }
+  }
+  function remember(refresh) {
+    const {itemId,id,revision,readMode}=context;
+    const saved=drafts.get(itemId);
+    const pending=!!saved?.has(id);
+    if(!readMode){
+      if(!dirty)forget(context);
+      else {
+        if(!saved)drafts.set(itemId,new Map());
+        // Runs are replaced, not mutated. Preserve the active group and an
+        // unfinished number instead of normalising the user's typing away.
+        const editor=expanded?{runs,current,invalid:countError?number.value:null}:null;
+        drafts.get(itemId).set(id,{revision,value:input.value,editor});
+      }
+    }
+    if(refresh||dirty!==pending)markDrafts();
+  }
   function errorText(error){
     const text=error.message;
     if (getLocale()==='ru') {
@@ -32,11 +107,13 @@ export function makeLineBar({state,chooseRow,apply,copy,newRow,arrangeOne,fit,gl
     preview.dataset.state=error?'error':'ok';
     input.setAttribute('aria-invalid',String(error));
   }
-  function update() {
+  function update(refresh=false) {
     const {project,index,row}=target();
-    dirty=input.value!==pristine||countError;
-    const hint = t('Draft · not exported; changing rows discards it.');
-    byId('line-details').hidden=!dirty&&!expanded;
+    dirty=retained||input.value!==pristine||countError;
+    remember(refresh);
+    if(dirty||expanded)notice=false;
+    const hint = t('Draft · only in this tab, not saved or exported.');
+    byId('line-details').hidden=!dirty&&!expanded&&!notice;
     copyButton.hidden=dirty;
     copyButton.disabled=!row.stitches.some(s=>s.type!=='mr')||project.rows.length>=100;
     add.hidden=!dirty;
@@ -46,11 +123,11 @@ export function makeLineBar({state,chooseRow,apply,copy,newRow,arrangeOne,fit,gl
     add.disabled=true;
     save.textContent=t('Apply');
     if(!dirty) {
-      show(t('Pick a group, then change its stitch or count.'));
+      show(t(notice?'Row changed. Its draft was discarded.':'Pick a group, then change its stitch or count.'));
       return;
     }
     if (countError) {
-      show(t('Enter a count of 1–1500.'),true);
+      show(t('Enter a count of 1–1500.')+' '+hint,true);
       return;
     }
     try {
@@ -59,7 +136,7 @@ export function makeLineBar({state,chooseRow,apply,copy,newRow,arrangeOne,fit,gl
       save.disabled=plan.same||!plan.sameRing||!plan.room;
       if (!plan.sameRing)throw new Error('Keep the central ring in place.');
       if (!plan.room)throw new Error('Too many symbols for this chart.');
-      if(plan.same) {show(t('No stitch changes.'));return;}
+      if(plan.same) {show(t('No stitch changes.')+' '+hint);return;}
       if(plan.resize) {
         save.textContent=t('Apply & arrange');
         // Validate spacing before letting the user apply a new layout.
@@ -134,21 +211,25 @@ export function makeLineBar({state,chooseRow,apply,copy,newRow,arrangeOne,fit,gl
     const proposal=runs.map(g=>({...g}));
     try{
       const changed=edit(proposal);
-      input.value=groupFormula(proposal,getLocale());
+      setFormula(groupFormula(proposal,getLocale()));
       runs=proposal;
       selectRun(changed??current);
     }catch(e){show(errorText(e),true);}
   }
-  function commit(asNew) {
+  function commit(asNew,confirmResize=false) {
     if (!dirty || (asNew?add:save).disabled) return;
     const {project,index,row,color,itemId}=target();
-    if(context.itemId!==itemId||context.id!==row.id||context.signature!==signature(row)) {
+    if(context.itemId!==itemId||context.id!==row.id||context.revision!==revision(project,row)) {
       reset();alert(t('Row changed. Review it before editing again.'),true);return;
     }
     const value=input.value;
     const plan=rowPlan(project,index,value);
+    if(confirmResize&&plan.resize){save.focus();return;}
     const message=asNew?t('Added {name} at the end',{name:nextRowName(project,getLocale())}):
       t('Updated {name}',{name:row.name})+(row.note?' · '+t('Check the existing note.'):'');
+    // apply() synchronously calls sync(), possibly on a brand new active row.
+    // Consume this source only; on validation failure put the draft back.
+    forget(context);
     const result=apply(message,p=>{
       if(asNew) {
         newRow(p);
@@ -165,9 +246,10 @@ export function makeLineBar({state,chooseRow,apply,copy,newRow,arrangeOne,fit,gl
       reset();if(asNew||plan.resize||!plan.before)fit();
       // A following Ctrl/⌘ Z must undo the chart, not the input's native text.
       focusCanvas();
-    }
+    }else update();
   }
   function reset() {
+    forget(context);
     context=null;dirty=false;countError=false;
     expanded=false;groups.hidden=true;pad.setAttribute('aria-expanded','false');
     sync();
@@ -175,6 +257,7 @@ export function makeLineBar({state,chooseRow,apply,copy,newRow,arrangeOne,fit,gl
   function sync() {
     const {project,itemId,row,readMode}=target();
     const lang=getLocale();
+    validateDrafts(itemId,project);
     if(previousLang!==lang) {
       kinds.replaceChildren(...PALETTE.map(p=>new Option(label(p.id)+' · '+(lang==='ru'?p.labelRu:p.label),p.id)));
       previousLang=lang;
@@ -185,21 +268,41 @@ export function makeLineBar({state,chooseRow,apply,copy,newRow,arrangeOne,fit,gl
       selector.replaceChildren(...names.map(([id,text])=>new Option(text,id)));
       previousOptions=allOptions;
     }
-    selector.value=row.id;selector.title=selector.selectedOptions[0]?.textContent||'';
-    const sig=signature(row);
+    selector.value=row.id;
+    const sig=revision(project,row);
     if(!context||context.itemId!==itemId||context.id!==row.id||context.lang!==lang||
-        context.signature!==sig||context.mode!==project.mode||readMode) {
-      context={itemId,id:row.id,signature:sig,lang,mode:project.mode};
+        context.revision!==sig||context.readMode!==readMode) {
+      context={itemId,id:row.id,revision:sig,lang,readMode};
       pristine=summarizeRow(row,lang).written;
-      input.value=pristine;input.scrollLeft=0;
-      countError=false;expanded=false;groups.hidden=true;pad.setAttribute('aria-expanded','false');
+      const draft=readMode?null:drafts.get(itemId)?.get(row.id);
+      notice=!readMode&&!!discarded.get(itemId)?.delete(row.id);
+      setFormula(draft?.value??pristine,!!draft);input.scrollLeft=0;
+      countError=false;expanded=!!draft?.editor;groups.hidden=!expanded;
+      pad.setAttribute('aria-expanded',String(expanded));
+      if(expanded){
+        ({runs,current}=draft.editor);
+        showRuns();
+        if(draft.editor.invalid!==null){
+          number.value=draft.editor.invalid;
+          countError=true;number.setAttribute('aria-invalid','true');
+        }
+      }
     }
     input.title=pristine||t('Edit the active row sequence');
-    update();
+    update(true);
   }
 
   selector.addEventListener('change',()=>chooseRow(selector.value));
-  input.addEventListener('input',()=>{if(expanded)toggleGroups(false);else update();});
+  // Browsers can retain native text undo across a programmatic value change.
+  // Never replay a previous row's text in the freshly selected row.
+  input.addEventListener('beforeinput',e=>{
+    if((e.inputType==='historyUndo'&&input.value===textStart)||
+       (e.inputType==='historyRedo'&&!typed))e.preventDefault();
+  });
+  input.addEventListener('input',()=>{
+    typed=true;retained=false;
+    if(expanded)toggleGroups(false);else update();
+  });
   input.addEventListener('paste',e=>{
     if(/[\r\n]/.test(e.clipboardData?.getData('text')?.trim()||'')){
       e.preventDefault();byId('line-details').hidden=false;
@@ -211,10 +314,7 @@ export function makeLineBar({state,chooseRow,apply,copy,newRow,arrangeOne,fit,gl
     if(e.key==='Enter'&&!e.isComposing){
       e.preventDefault();
       if(e.metaKey||e.ctrlKey)commit(true);
-      else if(dirty&&!save.disabled){
-        const {project,index}=target();
-        if(rowPlan(project,index,input.value).resize)save.focus();else commit(false);
-      }
+      else commit(false,true);
     }
   });
   pad.addEventListener('click',()=>toggleGroups(!expanded));
@@ -242,6 +342,6 @@ export function makeLineBar({state,chooseRow,apply,copy,newRow,arrangeOne,fit,gl
     const i=next.length?current+1:0;
     next.splice(i,0,{n:1,type:state().type==='mr'?'sc':state().type});return i;
   }));
-  return {sync,reset,dirty:()=>dirty,
+  return {sync,reset,removeProject,dirty:()=>drafts.size>0,
     escape(){if(!dirty&&!expanded&&byId('line-details').hidden)return false;reset();focusCanvas();return true;}};
 }

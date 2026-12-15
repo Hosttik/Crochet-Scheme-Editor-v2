@@ -1,4 +1,4 @@
-import {LIMITS, makeStitch, layoutRow, parseSequence, summarizeRow} from './model.js?v=0.4.0';
+import {LIMITS, makeStitch, layoutRow, parseSequence, summarizeRow} from './model.js?v=0.5.0';
 
 // The first row of a flat starter is a setup chain, not a counted working row.
 // Never renumber existing names: the user may have changed them deliberately.

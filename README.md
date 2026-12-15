@@ -14,12 +14,12 @@ Choose an existing row **above the canvas**. Open **Groups** to change the type 
 
 - **Apply** replaces the target in one undoable edit. With the same number of symbols, positions, IDs and colours stay in place. Enter applies a same-length edit. If the count changes, Enter focuses **Apply & arrange** for explicit confirmation. This reflows only that row: previous positions/angles can change, removed symbols lose their colours, and new ones use the selected colour. An oversized round can be refused rather than crossing an outer round.
 - **+ Copy** appends the active row's symbols at the end, not between existing rows. It leaves out notes and the central ring. Straight copies follow the new working direction; round copies retain the original direction. **+ New** or Ctrl/⌘ Enter adds the draft sequence as a new row instead of changing its source.
-- Until you apply or add a draft, it is **not saved or exported**. Escape cancels it. Switching row, project, language, reading mode or changing the sequence by another route resets the strip. Undo/redo acts on committed changes.
+- Until you apply or add a draft, it is **not saved or exported**. Escape cancels the visible draft. While this tab is open, drafts stay with their row and project as you look elsewhere. If the underlying stitches or layout change through another tool, the affected draft cannot be applied to that changed row. Undo/redo acts on committed changes.
 - **Build → Use last fill** recalls the last completed non-replacement fill for the current project in this tab, always targeting new rows. Review the destination, then confirm. Numbered text lines are labels, not commands to overwrite existing rows. Written notes are separate from calculated symbols and do not update automatically.
 
 ## A practical workflow
 
-**New chart** starts a whole swatch or a basic circle in one operation. **Build** opens beside the canvas for single-symbol fill, one sequence per line, or replacement in the same positions. **Brush** places a series by dragging; Undo reverses the complete stroke. [Why the workflow changed](docs/workflow-0.2.md). [Measured row editing workflows](docs/workflow-0.3.md).
+**New chart** starts a whole swatch or a basic circle in one operation. **Build** opens beside the canvas for single-symbol fill, one sequence per line, or replacement in the same positions. **Brush** places a series by dragging; Undo reverses the complete stroke. While using the Brush, changing its colour affects only new symbols. Use **Select** to recolour existing symbols. [Why the workflow changed](docs/workflow-0.2.md). [Measured row editing workflows](docs/workflow-0.3.md).
 
 1. Open a ready-to-edit granny square or swatch, or choose **Blank chart** and **New project**.
 2. Select **Rounds** or **Rows** and add a row. Pick a stitch and click the canvas. Use **Select** to drag symbols, Shift-click to add to your selection, and **Draw + Shift-click** to replace a symbol in place. Selecting and then choosing a palette symbol also replaces the selection.
@@ -47,7 +47,7 @@ npm test
 
 Browser smoke tests require Node 22+, Chromium and the Playwright package (for example `npm install --no-save playwright`). Run `node tests/smoke.playwright.mjs` (set `CHROMIUM` if Chromium is not at `/usr/bin/chromium`). The test serves under the actual project subpath rather than just `/`.
 
-The touch regression uses the same browser dependency: `CHROMIUM=/path/to/chromium node tests/touch.playwright.cjs`.
+The touch regression uses the same browser dependency: `CHROMIUM=/path/to/chromium node tests/touch.playwright.cjs`. The capacity and JSON portability regression is `CHROMIUM=/path/to/chromium node tests/limits.playwright.cjs`. The focused workflows run with the same `CHROMIUM` setting: `node tests/brush-color.playwright.cjs` and `node tests/drafts.playwright.cjs`.
 
 GitHub Pages publishes directly from `main / (root)`. Asset and module references are relative. No old editor code or browser credentials are included.
 

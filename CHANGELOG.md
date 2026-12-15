@@ -1,5 +1,13 @@
 # Changes
 
+## 0.5.0
+
+- Changing the brush colour no longer recolours earlier marks. Selection mode keeps in-place recolouring.
+- Unapplied row drafts stay with their own row and chart while you look around this tab, without entering autosave or exports.
+- Automatic repeat, paste and circular layout refuse unsafe overlaps or move a copy to a free position without changing other rows.
+- A rejected insertion keeps its input; successful insertion refits an already auto-fitted chart. Letter shortcuts work with a Cyrillic keyboard layout.
+- Browser regression tests cover two-colour drawing, draft isolation and the 100-row / 1,500-symbol project limit.
+
 ## 0.4.0
 
 - A macOS-inspired editor shell with adaptive light and dark appearance, redesigned dialogs, popovers, toolbars, and reading mode.
