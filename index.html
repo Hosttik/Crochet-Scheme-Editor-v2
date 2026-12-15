@@ -7,9 +7,9 @@
   <meta name="description" content="Draw crochet charts with stitch symbols, repeat a motif, follow a row at a time and export your pattern. Your projects stay in this browser.">
   <title>Loopwork · Crochet Scheme Editor</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23176953'/%3E%3Cpath fill='none' stroke='white' stroke-width='2' d='M4 13Q13 12 20 27M5 8Q18 6 25 24M7 23Q12 11 25 8M10 26Q16 14 29 13'/%3E%3C/svg%3E">
-  <meta name="application-version" content="0.2.0">
-  <link rel="stylesheet" href="./style.css?v=0.2.0">
-  <script type="module" src="./src/app.js?v=0.2.0"></script>
+  <meta name="application-version" content="0.3.0">
+  <link rel="stylesheet" href="./style.css?v=0.3.0">
+  <script type="module" src="./src/app.js?v=0.3.0"></script>
 </head>
 <body>
   <svg class="icon-sheet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -203,6 +203,33 @@
           </label>
         </div>
       </div>
+      <section id="line-bar" class="edit-only" aria-label="Edit one row">
+        <div class="line-main">
+          <select id="line-row" aria-label="Choose a row or round"></select>
+          <input type="text" id="line-input" maxlength="16000" aria-label="Edit the active row sequence" placeholder="3 sc, 2 dc" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="line-preview">
+          <button type="button" class="outlined" id="line-pad" aria-expanded="false" aria-controls="line-groups" aria-label="Edit stitch groups without typing" title="Edit stitch groups without typing">
+            <svg class="icon" aria-hidden="true"><use href="#i-arrange"/></svg><span>Groups</span>
+          </button>
+          <button type="button" class="tinted" id="line-copy" title="Copy symbols to the end without notes or the central ring"><svg class="icon mini" aria-hidden="true"><use href="#i-copy"/></svg>+ Copy</button>
+          <button type="button" class="tinted" id="line-add" title="Add this sequence to the end instead" hidden>+ New</button>
+        </div>
+        <div id="line-groups" hidden>
+          <div id="run-strip" role="group" aria-label="Select a stitch group"></div>
+          <div id="run-tools">
+            <select id="run-kind" aria-label="Stitch type in group"></select>
+            <button type="button" id="run-minus" class="soft icon-button" aria-label="Decrease group by one"><svg class="icon mini" aria-hidden="true"><use href="#i-minus"/></svg></button>
+            <input id="run-count" type="number" inputmode="numeric" min="1" max="1500" aria-label="Group size">
+            <button type="button" id="run-plus" class="soft icon-button" aria-label="Increase group by one"><svg class="icon mini" aria-hidden="true"><use href="#i-plus"/></svg></button>
+            <button type="button" id="run-add" class="tinted" title="Insert a group after this one">+ Group</button>
+            <button type="button" id="run-delete" class="icon-button danger" aria-label="Remove this group" title="Remove this group"><svg class="icon mini" aria-hidden="true"><use href="#i-trash"/></svg></button>
+          </div>
+        </div>
+        <div id="line-details" hidden>
+          <span id="line-preview" role="status" aria-live="polite"></span>
+          <button id="line-cancel" class="outlined" title="Discard row draft (Esc)">Cancel</button>
+          <button id="line-apply" class="primary" data-i18n-skip>Apply</button>
+        </div>
+      </section>
       <div id="workspace">
         <svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="group" aria-label="Crochet chart. Choose a stitch, then click or tap to draw." aria-describedby="tips"></svg>
       </div>
@@ -244,7 +271,7 @@
         <div id="rows" role="group" aria-label="Choose a row or round"></div>
         <div class="row-actions edit-only">
           <button id="add-row" class="tinted"><svg class="icon mini" aria-hidden="true"><use href="#i-plus"/></svg>Add</button>
-          <button id="row-copy" class="icon-button" aria-label="Duplicate row" title="Duplicate row or round"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          <button id="row-copy" class="icon-button" aria-label="Duplicate row" title="Copy symbols to the end without notes or the central ring"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
           <button id="row-arrange" class="icon-button" aria-label="Arrange row" title="Arrange the active row or round"><svg class="icon" aria-hidden="true"><use href="#i-arrange"/></svg></button>
           <button id="remove-row" class="icon-button danger" aria-label="Remove row" title="Remove row or round"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
         </div>
@@ -263,6 +290,7 @@
         </div>
         <div id="row-summary" aria-live="polite"></div>
         <label class="field">Notes
+          <span id="note-reminder" hidden>Notes do not update automatically.</span>
           <textarea id="row-note" rows="2" maxlength="1000" placeholder="Add a note for this row…"></textarea>
         </label>
       </section>
@@ -363,6 +391,7 @@
         <button type="button" id="build-simple" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg>One stitch type</button>
         <button type="button" id="build-text" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg>Sequences</button>
       </div>
+      <button id="build-recent" type="button" class="tinted" hidden><svg class="icon mini" aria-hidden="true"><use href="#i-repeat"/></svg>Use last fill</button>
       <div class="build-fields" id="build-simple-fields">
         <label class="field">Stitch
           <select id="build-stitch"></select>
@@ -376,6 +405,7 @@
           <textarea id="build-sequences" rows="4" placeholder="13 ch&#10;12 sc" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
         </label>
         <p class="hint">For a repeat, try [sc, ch] x 4.</p>
+        <p id="build-numbers" class="hint" hidden>Line numbers are labels only. They do not select existing rows.</p>
       </div>
       <label class="field build-target-field">Where to add
         <select id="build-target">

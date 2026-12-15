@@ -1,9 +1,11 @@
-import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.2.0';
-import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.2.0';
-import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.2.0';
-import {ringCentre,repeated,appendPositions,arcSpan,spreadRing} from './editor-ops.js?v=0.2.0';
-import {getLocale,initLocale,t} from './i18n.js?v=0.2.0';
-import {createQuickProject,parseRowLines,previewCounts} from './quickstart.js?v=0.2.0';
+import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.3.0';
+import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.3.0';
+import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.3.0';
+import {ringCentre,repeated,appendPositions,arcSpan,spreadRing} from './editor-ops.js?v=0.3.0';
+import {getLocale,initLocale,t} from './i18n.js?v=0.3.0';
+import {createQuickProject,parseRowLines,previewCounts} from './quickstart.js?v=0.3.0';
+import {makeLineBar} from './line-bar.js?v=0.3.0';
+import {nextRowName,copyFlatPositions,emptyRowY} from './row-edit.js?v=0.3.0';
 initLocale();
 
 const $ = id => document.getElementById(id);
@@ -22,7 +24,6 @@ const message = (text,error=false) => {
 const assert = (flag,msg) => {if(!flag) throw new Error(msg);};
 const limited = str => String(str||'').trim().slice(0,120);
 const checkbox=(id,fallback)=>{const a=$(id);return a&&'checked' in a?a.checked:fallback;};
-const rootId=(r)=>r?.id??null;
 const paletteById=new Map(PALETTE.map(p=>[p.id,p]));
 const defaultType=paletteById.has('sc')?'sc':PALETTE[0].id;
 const rotation=r=>((Number(r)||0)%360+360)%360;
@@ -66,7 +67,12 @@ function rememberReadingMark(){
     localStorage.setItem(READ_KEY,JSON.stringify(markers));
   } catch { /* optional bookmark, chart exports remain available */ }
 }
-let project=pitem.project, activeRowId=readingMark(pitem)||rootId(project.rows[0]), selected=new Set();
+function firstRow(item) {
+  const {mode,rows}=item.project;
+  const foundation=mode==='rows'&&['Foundation chain','Начальная цепочка','Foundation'].includes(rows[0].name);
+  return readingMark(item)||(foundation&&rows[1]?.id)||rows[0].id;
+}
+let project=pitem.project, activeRowId=firstRow(pitem), selected=new Set();
 let tool='select', type=defaultType, color=DEFAULT_COLOR;
 let grid=checkbox('grid',true), guides=checkbox('guides',true), snap=true;
 let zoom=1, autoFit=true, pan={x:0,y:0}, history=[], future=[], clip=null, gesture=null, pendingFrame=0;
@@ -82,6 +88,11 @@ const snapPoint=({x,y})=>snap?{x:Math.round(x/10)*10,y:Math.round(y/10)*10}:{x:t
 const clock=()=>new Date().toISOString();
 const setButton=(id,active)=>{const e=$(id);if(e)e.disabled=!active;};
 const showError=(e)=>message(t(e?.message||String(e)),true);
+const lineBar=makeLineBar({
+  state:()=>({project,row:row(),itemId:pitem.id,color,type,readMode}),
+  chooseRow,apply,copy:copyRow,newRow,arrangeOne,fit,glyph,alert:message,
+  focusCanvas:()=>svg.focus({preventScroll:true})
+});
 function save(label='Saved on this device') {
   pitem.project=project; pitem.updatedAt=clock();db.activeId=pitem.id;
   if(storageIssue){staleSave=true;message(t('Not saved: {reason} Download a project file to keep your work.',{reason:t(storageIssue)}),true);return false;}
@@ -120,8 +131,8 @@ function apply(label,fn) {
     sync();save(label);return true;
   } catch(e){showError(e);return false;}
 }
-function undo(){flushText();if(!history.length)return;future.push(snapshot());restore(history.pop());save('Undid last change');}
-function redo(){flushText();if(!future.length)return;history.push(snapshot());restore(future.pop());save('Redid last change');}
+function undo(){flushText();if(!history.length)return;lineBar.reset();future.push(snapshot());restore(history.pop());save('Undid last change');}
+function redo(){flushText();if(!future.length)return;lineBar.reset();history.push(snapshot());restore(future.pop());save('Redid last change');}
 function requestCanvas() {
   if($('zoom-level'))$('zoom-level').textContent=Math.round(zoom*100)+'%';
   if(!pendingFrame)pendingFrame=requestAnimationFrame(()=>{pendingFrame=0;renderCanvas(svg,displayChart(),canvasState());});
@@ -206,7 +217,9 @@ function syncInfo() {
       return li;
     }));
   }
-  refreshSelection();listProjects();
+  refreshSelection();listProjects();lineBar.sync();
+  $('note-reminder').hidden=!active.note;
+  $('row-note').placeholder=readMode?'':t('Add a note for this row…');
   setButton('undo',history.length>0&&!readMode);setButton('redo',future.length>0&&!readMode);
   setButton('remove-row',project.rows.length>1&&!readMode);setButton('row-copy',!readMode);
   const rowIndex=project.rows.findIndex(r=>r.id===activeRowId);
@@ -227,7 +240,7 @@ function chooseRow(id){flushText();activeRowId=id;selected.clear();if(readMode)r
 function switchProject(it){
   if(!it||it.id===pitem.id)return;
   flushText();
-  pitem.project=project; pitem=it; project=it.project; activeRowId=readingMark(it)||rootId(project.rows[0]);
+  pitem.project=project; pitem=it; project=it.project; activeRowId=firstRow(it);
   selected.clear();history=[];future=[];readMode=false;document.body.classList.remove('read-mode');$('read-mode')?.setAttribute('aria-pressed','false');
   setTool('select');fit();sync();$('projects-panel')?.hidePopover?.();save(t('Opened {title}',{title:project.title||t('Untitled chart')}));
 }
@@ -240,17 +253,9 @@ function removeProject() {
   if(!window.confirm(t('Delete “{title}” from this browser? Export a backup first if you need it.',{title:project.title})))return;
   const keep=db.projects.filter(i=>i.id!==pitem.id);
   if(!keep.length)keep.push({id:uid(),updatedAt:clock(),project:initial('blank')});
-  db.projects=keep;switchProject(keep[0]);save('Removed the chart from this browser');
+  lastBuild.delete(pitem.id);db.projects=keep;switchProject(keep[0]);save('Removed the chart from this browser');
 }
-function linearY(p,i) {
-  const upto=p.rows.slice(0,i);
-  for(let j=upto.length-1;j>=0;j--)
-    if(upto[j].stitches.length)return Math.min(...upto[j].stitches.map(a=>a.y))-30*(i-j);
-  const ahead=p.rows.slice(i+1);
-  for(let j=0;j<ahead.length;j++)
-    if(ahead[j].stitches.length)return Math.max(...ahead[j].stitches.map(a=>a.y))+30*(j+1);
-  return -i*30;
-}
+const linearY=emptyRowY;
 function arrangeOne(p,r,i) {
   const a=layoutRow(r,p.mode,i,p.rows.length,p.rows.slice(0,i));
   if(p.mode==='rows'){
@@ -262,22 +267,38 @@ function newRow(p,source){
   assert(p.rows.length<100,'A chart can have up to 100 rows or rounds.');
   const i=p.rows.length;
   const n=source?clone(source):{name:'',note:'',stitches:[]};
-  const prefix=t(p.mode==='rounds'?'Round':'Row')+' ';
-  let label=i+1;while(p.rows.some(v=>v.name===prefix+label))label++;
-  n.id=uid();n.name=prefix+label;
-  n.direction=p.mode==='rounds'?(p.rows.at(-1)?.direction||'ccw'):p.rows.at(-1)?.direction==='rtl'?'ltr':'rtl';
-  if(source){
-    const c=ringCentre(p), targetY=linearY(p,i), sy=source.stitches[0]?.y||0;
+  n.id=uid();n.name=nextRowName(p,getLocale());
+  // Copy symbols, not potentially position-specific instructions.
+  n.note='';
+  n.direction=p.mode==='rounds'?(source?.direction||p.rows.at(-1)?.direction||'ccw'):p.rows.at(-1)?.direction==='rtl'?'ltr':'rtl';
+  if(source && p.mode==='rows') {
+    const above=Math.min(linearY(p,i), ...p.rows.flatMap(r=>r.stitches.map(s=>s.y-30)));
+    n.stitches=copyFlatPositions(source,n.direction,above).map(s=>({...s,id:uid()}));
+  } else if(source){
+    const c=ringCentre(p);
     const priorRadius=Math.max(0,...p.rows.flatMap(v=>v.stitches.map(a=>Math.hypot(a.x-c.x,a.y-c.y))));
-    const originalRadius=Math.max(0,...source.stitches.map(a=>Math.hypot(a.x-c.x,a.y-c.y)));
-    n.stitches=n.stitches.filter(s=>s.type!=='mr').map(s=>{
-      const x=s.x-c.x,y=s.y-c.y,radius=Math.hypot(x,y),scale=radius>4?(radius+priorRadius-originalRadius+30)/radius:1;
-      return {...s,id:uid(),x:p.mode==='rounds'?tidy(c.x+x*scale):s.x,y:p.mode==='rounds'?tidy(c.y+y*scale):tidy(targetY+s.y-sy)};
+    const marks=n.stitches.filter(s=>s.type!=='mr');
+    const originalRadius=Math.min(...marks.map(a=>Math.hypot(a.x-c.x,a.y-c.y)));
+    n.stitches=marks.map((s,k)=>{
+      const x=s.x-c.x,y=s.y-c.y,radius=Math.hypot(x,y);
+      const angle=radius>0?Math.atan2(x,-y):(n.direction==='cw'?1:-1)*k*2*Math.PI/marks.length;
+      const r=radius+priorRadius-originalRadius+30;
+      return {...s,id:uid(),x:tidy(c.x+r*Math.sin(angle)),y:tidy(c.y-r*Math.cos(angle))};
     });
-    assert(count()+n.stitches.length<=LIMIT,t('This would exceed {limit} symbols.',{limit:LIMIT}));
   }
+  assert(p.rows.reduce((total,r)=>total+r.stitches.length,0)+n.stitches.length<=LIMIT,t('This would exceed {limit} symbols.',{limit:LIMIT}));
   p.rows.push(n);
   return {rowId:n.id,selection:[]};
+}
+function copyRow() {
+  if(readMode)return;
+  const source=row();
+  if(apply(t('Added {name} at the end',{name:nextRowName(project,getLocale())}),p=>newRow(p,source))) {
+    // Surface the new row rather than leaving touch users below the canvas.
+    fit();chooseRow(activeRowId);
+    const rect=$('line-bar').getBoundingClientRect();
+    if(rect.top<0||rect.bottom>window.innerHeight)$('line-bar').scrollIntoView({block:'center'});
+  }
 }
 function chartZoom(factor,center){
   autoFit=false;
@@ -318,7 +339,7 @@ function brushAdd(g,p) {
 function startBrush(e,p) {
   if(gesture)return;
   const r=row();
-  const g={kind:'brush',last:p,carry:0,pointerId:e.pointerId,rowId:r.id,drafts:[],available:LIMIT-count(),type,color,centre:ringCentre(project),buckets:new Map()};
+  const g={kind:'brush',touch:e.pointerType==='touch',last:p,carry:0,pointerId:e.pointerId,rowId:r.id,drafts:[],available:LIMIT-count(),type,color,centre:ringCentre(project),buckets:new Map()};
   if(!g.available){message(t('This chart has reached {limit} symbols.',{limit:LIMIT}),true);return;}
   for(const s of r.stitches){
     const k=brushKey(s.x,s.y), b=g.buckets.get(k)||[];
@@ -429,7 +450,16 @@ function moveRow(delta) {
   const i=project.rows.findIndex(r=>r.id===activeRowId)+delta;
   if(project.rows[i])chooseRow(project.rows[i].id);
 }
+// A second finger is not another brush. Drop any provisional stroke,
+// selection or drag, including when that finger landed outside the SVG.
+document.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'&&!e.isPrimary&&gesture?.touch){
+    pointerUp({pointerId:gesture.pointerId},true);
+  }
+},true);
 function pointerDown(e){
+  if(e.pointerType==='touch'&&!e.isPrimary)return;
+  if(gesture)return;
   if(e.button!==0&&e.button!==1)return;
   flushText();
   svg.focus({preventScroll:true});
@@ -454,7 +484,7 @@ function pointerDown(e){
     if(!e.shiftKey)selected.clear();
     kind='box';sync();
   }
-  gesture={kind,p:point,q:point,dx:0,dy:0,screenX:e.clientX,screenY:e.clientY,pan:{...pan},pointerId:e.pointerId,targetId:target,multi:e.shiftKey,moved:false};
+  gesture={kind,touch:e.pointerType==='touch',p:point,q:point,dx:0,dy:0,screenX:e.clientX,screenY:e.clientY,pan:{...pan},pointerId:e.pointerId,targetId:target,multi:e.shiftKey,moved:false};
   svg.setPointerCapture?.(e.pointerId);e.preventDefault();
 }
 function pointerMove(e) {
@@ -498,6 +528,7 @@ function key(e) {
   const el=e.target,k=e.key.toLowerCase(), mod=e.ctrlKey||e.metaKey;
   if(mod&&k==='s'){e.preventDefault();flushText();try{downloadJson(project);}catch(ex){showError(ex);}return;}
   if(k==='escape'&&!el?.closest?.('dialog,[role="dialog"]')){
+    if(lineBar.escape()){e.preventDefault();return;}
     selected.clear();setTool('select');sync();return;
   }
   if(el?.closest?.('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))return;
@@ -547,7 +578,7 @@ function renderPrint(){
   const chart=document.importNode(xml.documentElement,true);chart.setAttribute('aria-label',t('Printable chart'));
   const heading=document.createElement('h1');heading.textContent=project.title;
   const notes=document.createElement('div');notes.className='print-notes';
-  project.rows.forEach(r=>{const p=document.createElement('p');p.textContent=r.name+': '+summarizeRow(r,getLocale()).written+(r.note?' — '+r.note:'');notes.append(p);});
+  project.rows.forEach(r=>{const p=document.createElement('p');p.textContent=r.name+': '+summarizeRow(r,getLocale()).written+(r.note?' — '+t('Notes')+': '+r.note:'');notes.append(p);});
   target.replaceChildren(heading,chart,notes);return true;
 }
 function safePrint(){if(renderPrint())window.print();}
@@ -563,7 +594,7 @@ document.addEventListener('keydown',key);
 if(globalThis.ResizeObserver)new ResizeObserver(()=>{if(autoFit)fit();else requestCanvas();}).observe(svg);
 window.addEventListener('pagehide',flushText);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushText();});
-window.addEventListener('beforeunload',e=>{flushText();if(staleSave){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{flushText();if(staleSave||lineBar.dirty()){e.preventDefault();e.returnValue='';}});
 for(const b of document.querySelectorAll('[data-tool]'))b.addEventListener('click',()=>setTool(b.dataset.tool));
 draftText('project-title',v=>{project.title=limited(v)||'Untitled chart';});
 on('project-list','change',e=>switchProject(db.projects.find(p=>p.id===e.target.value)));
@@ -572,7 +603,7 @@ button('duplicate-project',()=>{const p=clone(project);p.title=limited(p.title+'
 button('delete-project',removeProject);
 on('project-mode','change',e=>{const m=e.target.value;if(m===project.mode)return;apply('Changed chart layout; use Undo to restore coordinates',p=>{p.mode=m;const next=[];p.rows.forEach((r,i)=>next.push(layoutRow({...r,direction:m==='rounds'?'ccw':i%2?'ltr':'rtl'},m,i,p.rows.length,next)));p.rows=next;});fit();});
 button('add-row',()=>{if(!readMode) apply('Added a row or round',p=>newRow(p));});
-button('row-copy',()=>{if(!readMode) apply('Duplicated the active row',p=>newRow(p,row()));});
+button('row-copy',copyRow);
 button('remove-row',()=>{if(readMode||project.rows.length<=1)return;apply('Removed row; Undo to restore',p=>{const i=p.rows.findIndex(r=>r.id===activeRowId);p.rows.splice(i,1);return{rowId:p.rows[Math.max(0,i-1)].id,selection:[]};});});
 button('row-arrange',()=>{if(readMode)return;apply('Arranged the active row',p=>{const i=p.rows.findIndex(r=>r.id===activeRowId);p.rows[i]=arrangeOne(p,p.rows[i],i);});fit();});
 draftText('row-name',v=>{row().name=limited(v)||'Untitled row';});
@@ -610,6 +641,8 @@ button('print',safePrint);
 button('keyboard-help',()=>{const d=$('shortcut-dialog');if(d?.showModal)d.showModal();});
 document.addEventListener('loopwork:locale',()=>{initPalette();sync();if(!staleSave&&!storageIssue)message('Opened local chart');});
 let startKind='rows', buildMode='simple';
+// Session-only, keyed by local library entry (not imported row IDs).
+const lastBuild=new Map();
 const smallNumber=(id,max,min=1)=>{
   const raw=$(id)?.value;
   const n=Number(raw);
@@ -691,6 +724,8 @@ function buildPlan(){
   return {target,tokens,n};
 }
 function showBuildPreview(){
+  const numbered=buildMode==='text'&&/^\s*(?:row|round|rnd|r|ряд|круг)\s*\d{1,5}\s*:/imu.test($('build-sequences').value);
+  $('build-numbers').hidden=!numbered;
   const q=$('build-count'), replacing=buildMode==='simple'&&$('build-target')?.value==='replace';
   if(q){
     if(replacing&&!q.disabled){q.dataset.lastCount=q.value;q.value='1';}
@@ -699,7 +734,11 @@ function showBuildPreview(){
   }
   try{
     const {target,tokens,n}=buildPlan();
-    preview('build-preview',target==='replace'?t('{count} selected',{count:n}):t('{count} symbols across {rows} rows',{count:n,rows:tokens.length}));
+    const reuse=row()===project.rows.at(-1)&&!row().stitches.length&&!row().note;
+    const goal=target==='append'||(target==='add'&&reuse)
+      ? t('First: {name}',{name:row().name})+(tokens.length>1?' · '+t('Remaining rows at end'):'')
+      : t('At the end: {name}',{name:nextRowName(project,getLocale())});
+    preview('build-preview',target==='replace'?t('{count} selected',{count:n}):goal+' · '+t('{count} symbols across {rows} rows',{count:n,rows:tokens.length}));
     setButton('build-confirm',true);
   }catch(e){preview('build-preview',e.message,true);setButton('build-confirm',false);}
 }
@@ -707,12 +746,23 @@ function openBuild(){
   if(readMode)showRead();
   buildPalette('build-stitch',type);
   if($('build-stitch'))$('build-stitch').value=type;
-  if($('build-count'))$('build-count').value='12';
+  if($('build-count')){$('build-count').disabled=false;$('build-count').value='12';}
   if($('build-sequences'))$('build-sequences').value='';
   if($('build-target'))$('build-target').value='add';
+  $('build-recent').hidden=!lastBuild.has(pitem.id);
   setBuildMode('simple');
   $('build-dialog')?.showModal?.();
 }
+button('build-recent',()=>{
+  const past=lastBuild.get(pitem.id);if(!past)return;
+  // Never reuse a replacement target or apply anything automatically.
+  $('build-target').value='add';
+  $('build-count').disabled=false;
+  $('build-count').value=past.count;
+  $('build-stitch').value=past.type;
+  $('build-sequences').value=past.text;
+  setBuildMode(past.mode);
+});
 function confirmBuild(){
   try{
     const {target,tokens,n}=buildPlan();
@@ -739,6 +789,10 @@ function confirmBuild(){
       return {rowId:lastId,selection:[]};
     });
     if(result){
+      if(target!=='replace')lastBuild.set(pitem.id,{
+        mode:buildMode,count:$('build-count').value,type:$('build-stitch').value,
+        text:buildMode==='text'?$('build-sequences').value:''
+      });
       $('build-dialog')?.close();fit();
       // Keep the command visible after completing the operation on mobile.
       $('quick-build')?.focus({preventScroll:true});
@@ -753,7 +807,11 @@ button('build-simple',()=>setBuildMode('simple'));button('build-text',()=>setBui
 button('start-confirm',()=>{
   try{
     if(db.projects.length>=30)throw new Error('This browser library already has 30 charts. Export a backup and remove a chart before adding another.');
-    addProject(createQuickProject(startOpts()),'Created a new chart');
+    const opts=startOpts(), chart=createQuickProject(opts);
+    // Editable starters are not fixed instructions: leave Notes for their
+    // author. Legacy JSON and the two worked examples retain the supplied text.
+    if(opts.kind==='rows'||opts.kind==='rounds')for(const r of chart.rows)r.note='';
+    addProject(chart,'Created a new chart');
     $('start-dialog')?.close();
     if(startKind==='free')setTool('draw');
   }catch(e){preview('start-preview',e.message,true);}

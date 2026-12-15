@@ -1,5 +1,12 @@
 # Changes
 
+## 0.3.0
+
+- Edit an existing row or round directly above the chart, with a visual group editor or RU/EN sequence input. Keep same-length layout and colours; explicitly confirm a changed layout. Undo the whole edit at once.
+- Copy symbols to the end or append a new row from the draft. Correct first working row and numbering after a foundation; mirror copied flat positions when direction changes. Recall the last fill for this project and see its target before committing.
+- Separate template instructions from new custom projects. Explain unsaved drafts, numbered input, and note limitations. Cancel unfinished canvas edits when a second finger touches the screen.
+- Expanded browser coverage of 320px touch editing, keyboard actions, project isolation, oversized rounds, export and re-opening.
+
 ## 0.2.0
 
 - A single New chart menu for rows, rounds, a blank canvas and an editable example.

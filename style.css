@@ -868,3 +868,80 @@ noscript { position: fixed; inset: 20% 5% auto; padding: 24px; box-shadow: var(-
   .flow-dialog .panel-top { margin-bottom: 10px; }
   .start-kinds { margin-bottom: 10px; }
 }
+
+/* Live row strip. Keep the chart and target in the same viewport. */
+body:not(.read-mode) .stage { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#line-bar {
+  padding: 8px 14px;
+  min-width: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.line-main, #line-details, #run-tools { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.line-main > button, #run-tools > button, #line-details button { flex: none; padding-inline: 9px; }
+#line-row { flex: 0 1 24%; min-width: 92px; max-width: 175px; color: var(--forest); font-weight: 600; text-overflow: ellipsis; }
+#line-input { flex: 1 1 0; width: auto; font-variant-numeric: tabular-nums; }
+#line-input[aria-invalid="true"], #run-count[aria-invalid="true"] { border-color: var(--danger); }
+#line-pad[aria-expanded="true"] { background:var(--mint); border-color:#a6cbbc; color:var(--forest); }
+#line-details { margin-top: 6px; }
+#line-preview { flex: 1; min-width: 0; font-size: 12px; color: var(--forest); overflow-wrap: anywhere; }
+#line-preview[data-state="error"], #build-numbers, #note-reminder { color: #8d3c25; }
+#note-reminder { display: block; font-size: 12px; font-weight: 400; }
+#build-numbers { font-weight: 600; }
+#build-preview { overflow-wrap: anywhere; }
+#run-strip { display: flex; overflow-x: auto; gap: 4px; padding: 3px; margin: 3px -3px; scrollbar-width: thin; }
+#run-strip > button { border-color:var(--line); padding-inline: 9px; flex:none; }
+#run-strip > button[aria-pressed="true"] { color:white; background:var(--green); border-color:var(--green); }
+#run-strip > button svg { width:20px; height:20px; }
+#run-tools .icon-button { padding:0; }
+#run-kind { flex: 1 1 0; min-width: 0; }
+#run-count { width: 61px; text-align:center; padding-inline: 3px; appearance:textfield; }
+#run-count::-webkit-inner-spin-button { appearance: none; }
+#line-bar button { touch-action: manipulation; }
+#build-recent { margin: 0 0 10px; }
+@container (max-width: 575px) {
+  #line-bar { padding: 6px 8px; }
+  .line-main, #run-tools, #line-details { gap: 4px; }
+  #line-pad .icon, #line-copy .icon { display:none; }
+  #line-pad { min-width: var(--button); padding-inline:6px; font-size:12px; }
+  #line-row { min-width: 97px; padding-left: 6px; padding-right: 21px !important; background-position: right 4px center !important; }
+  #line-input { padding-inline: 6px; }
+  #line-details { flex-wrap:wrap; }
+  #line-preview { flex-basis:100%; }
+  #line-cancel { flex: 0 0 auto; }
+  #line-apply { flex: 1; white-space: normal; }
+  #run-kind { flex-basis:100%; }
+  #run-tools { flex-wrap:wrap; }
+  #run-add { flex: 1; }
+}
+@container (max-width: 374px) {
+  #line-row { min-width: 95px; }
+  #line-copy, #line-add { padding-inline:5px; font-size:12px; }
+  #line-bar { padding-inline:5px; }
+}
+@media (pointer:coarse) {
+  #line-bar :is(input,select,button) { min-height:44px; }
+  #line-pad, #run-tools > .icon-button { min-width:44px; }
+}
+@media (max-height: 670px) and (min-width: 801px) {
+  #line-bar { max-height: 35vh; overflow-y: auto; }
+}
+
+@media (max-width: 600px) {
+  #line-input, #line-row, #run-kind, #run-count { font-size: 16px; }
+  #line-bar :is(input,select,button) { min-height: 44px; }
+}
+
+@media (max-height: 480px) {
+  .flow-dialog .panel-top p { display:none; }
+  .flow-dialog .panel-top { margin-bottom: 5px; }
+  .flow-footer { margin-top: 7px; padding-top: 6px; }
+  .flow-preview { max-height: 16dvh; }
+}
+/* The group strip must not push the diagram entirely beneath a short
+   phone viewport. This changes neither authored coordinates nor zoom data. */
+@media (max-width: 575px) {
+  .stage:has(#line-groups:not([hidden])) #workspace {
+    height: clamp(150px, calc(100svh - 535px), 47svh);
+  }
+}
