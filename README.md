@@ -1,0 +1,37 @@
+# Loopwork · Crochet Scheme Editor v2
+
+[Open the editor](https://hosttik.github.io/Crochet-Scheme-Editor-v2/)
+
+Loopwork is a browser editor for **crochet symbol charts**, not a colour-per-cell grid. This repository implements v2 from scratch with native SVG and browser ES modules. No account or build is needed to use the published editor.
+
+## A practical workflow
+
+1. Open a ready-to-edit granny square or swatch, or choose **Blank chart** and **New project**.
+2. Select **Rounds** or **Rows** and add a row. Pick a stitch and click the canvas. Use **Select** to drag symbols, Shift-click to add to your selection, and **Draw + Shift-click** to replace a symbol in place. Selecting and then choosing a palette symbol also replaces the selection.
+3. Type e.g. `3 dc, 2 ch` or `[dc, ch] x 3` to append stitches in order. **Arrange** explicitly spaces the active row or round. Manual positioning is preserved on append.
+4. Draw one sector, select its symbols, set the total repeats (including the original), and repeat. In rounds the axis is the sole magic-ring symbol, or the chart origin if no unique ring exists. In rows the copies run in the chosen reading direction. One Undo reverses the repeat.
+5. Turn on **Read mode** to step through the rows one at a time. Notes are editable in normal mode. Export a clean SVG, PNG or PDF via **Print**. Save the editable project as JSON for backups or to open it on a different device.
+
+The panel lists the symbols in the authored sequence and estimates worked stitches and bases using the supported abbreviations. It does **not** infer placement into the previous row, decide whether turning chains count, or certify an instruction as a wearable pattern. Illustrative templates should be checked against the written pattern before use.
+
+## Saving and versioning
+
+- Projects are local to the current browser profile. Autosave does not sync across devices. Clearing site data removes local charts. Export JSON to keep a backup.
+- The versioned JSON format is specific to v2. Import creates a new chart and does not replace the active chart. v1 data is not automatically opened or changed. Both project URLs are on the same origin; the separate persistence key avoids accidental collisions, not cross-site sandboxing.
+- The editor supports up to 100 rows/rounds, 1,500 symbols per chart and 30 local projects, subject to your browser's storage quota. It reports save errors; export a backup if local save stops working.
+- The independent research and test cases are in [docs/research.md](docs/research.md) and [docs/acceptance.md](docs/acceptance.md).
+
+## Development
+
+Serve the repository root over HTTP, not `file:`:
+
+```sh
+python3 -m http.server 8080
+npm test
+```
+
+For browser smoke tests use Node 22+, Python is not needed for the test runner, Chromium, and the Playwright package available to Node. Run `node tests/smoke.playwright.mjs` (set `CHROMIUM` if Chromium is not at `/usr/bin/chromium`). The test serves under the actual project subpath rather than just `/`.
+
+GitHub Pages publishes directly from `main / (root)`. Asset and module references are relative. No old editor code or browser credentials are included.
+
+Diagram glyphs are original SVG drawings following conventional [Craft Yarn Council chart notation](https://www.craftyarncouncil.com/standards/crochet-chart-symbols); labels use US terminology where noted. Product labels and symbols do not imply certification or affiliation.

@@ -2,17 +2,303 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Crochet Scheme Editor v2</title>
-  <style>
-    :root{color-scheme:light dark}body{margin:0;min-height:100svh;display:grid;place-items:center;font:1rem/1.6 system-ui,sans-serif;background:#f8f6f1;color:#262522}
-    main{box-sizing:border-box;width:min(42rem,calc(100% - 2rem));padding:clamp(1.5rem,5vw,3rem);background:#fff;border:1px solid #e8e2d9;border-radius:1rem}
-    h1{font-size:clamp(1.7rem,6vw,2.5rem);line-height:1.15;margin:0 0 1rem}a{color:#5d3966}p{margin:.5rem 0}@media(prefers-color-scheme:dark){body{background:#211e20;color:#f5efec}main{background:#2c282c;border-color:#49404a}a{color:#e1b5eb}}
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fcfbf8">
+  <meta name="description" content="Draw crochet charts with stitch symbols, repeat a motif, follow a row at a time and export your pattern. Your projects stay in this browser.">
+  <title>Loopwork · Crochet Scheme Editor</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23176953'/%3E%3Cpath fill='none' stroke='white' stroke-width='2' d='M4 13Q13 12 20 27M5 8Q18 6 25 24M7 23Q12 11 25 8M10 26Q16 14 29 13'/%3E%3C/svg%3E">
+  <meta name="application-version" content="0.1.0">
+  <link rel="stylesheet" href="./style.css?v=0.1.0">
+  <script type="module" src="./src/app.js?v=0.1.0"></script>
 </head>
-<body><main>
-  <h1>Crochet Scheme Editor v2</h1>
-  <p>The editor is in development. This is the project’s starter page.</p>
-  <p><a href="https://github.com/Hosttik/Crochet-Scheme-Editor-v2">View the GitHub repository</a></p>
-</main></body>
+<body>
+  <svg class="icon-sheet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 19V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 4-6 6 6 6M4 10h10a6 6 0 0 1 6 6v3"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1.5 7"/></symbol>
+    <symbol id="i-draw" viewBox="0 0 24 24"><path d="M4 15 16 3a1.5 1.5 0 0 1 2 0l3 3a1.5 1.5 0 0 1 0 2L9 20l-6 1ZM14 5l5 5M4 15l5 5"/></symbol>
+    <symbol id="i-select" viewBox="0 0 24 24"><path d="m4 3 16 10-7 1-4 7Z"/></symbol>
+    <symbol id="i-pan" viewBox="0 0 24 24"><path d="M7.5 12V5a1.7 1.7 0 0 1 3.4 0v5-6.5a1.7 1.7 0 0 1 3.4 0v6.7V5a1.7 1.7 0 0 1 3.4 0v6-3a1.7 1.7 0 0 1 3.4 0v6a8 8 0 0 1-8 8c-3 0-5-1.6-7-4l-3.5-5a1.8 1.8 0 0 1 2.7-2.3l2.2 2.6Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-9 0 1 14h10l1-14m-8 4v6m4-6v6"/></symbol>
+    <symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 2v20M3 18h6V6Zm18 0h-6V6Z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+    <symbol id="i-rows" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V8a2 2 0 0 1 2-2h14m-4-4 4 4-4 4m4 3v3a2 2 0 0 1-2 2H4m4 4-4-4 4-4"/></symbol>
+    <symbol id="i-arrange" viewBox="0 0 24 24"><path d="M5 7v10M12 7v10m7-10v10M3 4h18M3 20h18"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18m6-18v18"/></symbol>
+    <symbol id="i-guides" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></symbol>
+    <symbol id="i-snap" viewBox="0 0 24 24"><path d="M4 4h5v10a3 3 0 0 0 6 0V4h5v10a8 8 0 0 1-16 0ZM4 8h5m6 0h5"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6Zm11-3h1"/></symbol>
+    <symbol id="i-thread" viewBox="0 0 24 24"><path d="M3 18c4-5 6-9 11-9 8 0 7 9 1 9C10 18 9 6 16 4c3-1 6 1 5 4M3 6l3 3"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <h1 class="brand">
+      <svg class="brand-mark" viewBox="0 0 46 40" fill="none" aria-hidden="true">
+        <circle cx="18.5" cy="21" r="16.5" fill="#176953"/>
+        <g stroke="#fffcf5" stroke-width="1.85" stroke-linecap="round">
+          <path d="M9 33Q17 16 34 15M5 29Q15 11 31 11M14 36Q20 22 35 20M3 22Q14 7 26 7"/>
+          <path d="M18.5 30Q24 31 26 35M21.5 26.5Q28 27 31 31M26 23Q32 24 34 26"/>
+        </g>
+        <path d="M25 35q4-3 10 0 5 3 9-1" stroke="#176953" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M29 12 38 3c3-3 7 1 4 4l-2 1" stroke="#bb5734" stroke-width="2.7" stroke-linecap="round"/>
+      </svg>
+      <span>Loopwork</span>
+    </h1>
+    <button class="soft project-trigger edit-only" id="project-toggle" popovertarget="projects-panel" aria-label="Projects" title="Projects on this device">
+      <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+      <span class="wide-label">Projects</span>
+      <svg class="icon mini wide-label" aria-hidden="true"><use href="#i-chevron"/></svg>
+    </button>
+    <label class="chart-title">
+      <span class="sr-only">Chart name</span>
+      <input id="project-title" maxlength="120" type="text" placeholder="Untitled chart" autocomplete="off" spellcheck="false">
+      <svg class="icon mini edit-only" aria-hidden="true"><use href="#i-draw"/></svg>
+    </label>
+    <div class="history edit-only" role="group" aria-label="History">
+      <button id="undo" class="icon-button" disabled aria-label="Undo" title="Undo (Ctrl/⌘ Z)"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
+      <button id="redo" class="icon-button" disabled aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"><svg class="icon mirror" aria-hidden="true"><use href="#i-undo"/></svg></button>
+    </div>
+    <button id="read-mode" class="soft" aria-pressed="false" aria-label="Read mode" title="Follow the chart one row at a time">
+      <svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>
+      <span class="wide-label edit-only">Read mode</span><span class="reading-only">Done</span>
+    </button>
+    <button class="primary" id="export-toggle" popovertarget="export-panel" aria-label="Export" title="Export chart or save an editable copy">
+      <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+      <span class="wide-label">Export</span>
+      <svg class="icon mini wide-label" aria-hidden="true"><use href="#i-chevron"/></svg>
+    </button>
+  </header>
+
+  <section popover id="projects-panel" aria-labelledby="projects-label">
+    <div class="panel-top">
+      <h2 id="projects-label">Projects</h2>
+      <button class="icon-button" popovertarget="projects-panel" popovertargetaction="hide" aria-label="Close projects"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <label class="field" for="project-list">Open a chart in this browser</label>
+    <select id="project-list"></select>
+    <div class="inline-actions">
+      <button id="duplicate-project" class="outlined" popovertarget="projects-panel" popovertargetaction="hide"><svg class="icon mini" aria-hidden="true"><use href="#i-copy"/></svg>Duplicate</button>
+      <button id="delete-project" class="danger" popovertarget="projects-panel" popovertargetaction="hide"><svg class="icon mini" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+    </div>
+    <hr>
+    <label class="field" for="template-select">Start a new chart</label>
+    <div class="inline-actions">
+      <select id="template-select">
+        <option value="blank">Blank chart</option>
+        <option value="swatch">Row swatch</option>
+        <option value="granny">Granny square</option>
+      </select>
+      <button id="new-project" class="primary" popovertarget="projects-panel" popovertargetaction="hide">
+        <svg class="icon mini" aria-hidden="true"><use href="#i-plus"/></svg> Create
+      </button>
+    </div>
+    <button id="import-json" class="outlined full" popovertarget="projects-panel" popovertargetaction="hide">
+      <svg class="icon inverted" aria-hidden="true"><use href="#i-download"/></svg>Import project file
+    </button>
+    <p class="hint">Charts are saved in this browser only. Export a project file to keep a backup or edit on another device.</p>
+  </section>
+
+  <section popover id="export-panel" aria-labelledby="export-label">
+    <h2 class="sr-only" id="export-label">Export chart</h2>
+    <button id="export-svg" popovertarget="export-panel" popovertargetaction="hide">
+      <span class="format">SVG</span><span>Vector chart<small>Sharp at any size</small></span>
+    </button>
+    <button id="export-png" popovertarget="export-panel" popovertargetaction="hide">
+      <span class="format">PNG</span><span>Image<small>For sharing and posting</small></span>
+    </button>
+    <button id="print" popovertarget="export-panel" popovertargetaction="hide">
+      <span class="format"><svg class="icon" aria-hidden="true"><use href="#i-print"/></svg></span>
+      <span>Print or save as PDF<small>Chart with legend and notes</small></span>
+    </button>
+    <hr>
+    <button id="export-json" popovertarget="export-panel" popovertargetaction="hide">
+      <span class="format">JSON</span><span>Editable project<small>Open again in Loopwork</small></span>
+    </button>
+  </section>
+
+  <main class="studio">
+    <aside class="library" aria-label="Stitch library">
+      <section class="palette-panel edit-only" aria-labelledby="library-title">
+        <div class="panel-top">
+          <h2 id="library-title">Stitches</h2>
+          <span class="notation" title="US crochet terminology">US</span>
+        </div>
+        <div id="palette" role="group" aria-label="Choose a stitch to draw or replace selected symbols"></div>
+        <label class="color-field">
+          <input type="color" aria-label="Yarn color" id="color" list="thread-colors" value="#263e4d">
+          <span>Yarn color</span>
+          <svg class="icon mini" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </label>
+        <datalist id="thread-colors">
+          <option value="#263e4d"></option><option value="#176953"></option><option value="#26776f"></option><option value="#375d9a"></option>
+          <option value="#734f86"></option><option value="#a34562"></option><option value="#b75440"></option><option value="#a66329"></option>
+          <option value="#736052"></option><option value="#141414"></option>
+        </datalist>
+      </section>
+      <details class="legend-box" open>
+        <summary>Chart key <svg class="icon mini" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+        <ul id="legend" aria-label="Symbols in this chart"></ul>
+      </details>
+      <div class="tool-hint">
+        <svg class="icon" aria-hidden="true"><use href="#i-thread"/></svg>
+        <p id="tips">Choose a stitch, then tap the chart.</p>
+      </div>
+    </aside>
+
+    <section class="stage" aria-label="Chart editor">
+      <div class="stage-top">
+        <div class="tool-group edit-only" role="group" aria-label="Drawing tools">
+          <button data-tool="select" aria-label="Select" aria-pressed="true" title="Select and move (V)">
+            <svg class="icon" aria-hidden="true"><use href="#i-select"/></svg><span>Select</span>
+          </button>
+          <button data-tool="draw" aria-label="Draw" aria-pressed="false" title="Draw stitches (B)">
+            <svg class="icon" aria-hidden="true"><use href="#i-draw"/></svg><span>Draw</span>
+          </button>
+          <button data-tool="pan" aria-label="Pan" aria-pressed="false" title="Pan the chart (H)">
+            <svg class="icon" aria-hidden="true"><use href="#i-pan"/></svg><span>Pan</span>
+          </button>
+        </div>
+        <div class="reading-only reader-nav" role="group" aria-label="Step through the chart">
+          <button id="read-prev" class="outlined" aria-label="Previous row" title="Previous row (Left arrow)">
+            <svg class="icon mirror" aria-hidden="true"><use href="#i-arrow"/></svg>Prev
+          </button>
+          <span id="read-current" aria-live="polite"></span>
+          <button id="read-next" class="primary" aria-label="Next row" title="Next row (Right arrow)">
+            Next<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </button>
+        </div>
+        <div class="view-options" role="group" aria-label="View options">
+          <label title="Show grid">
+            <input id="grid" type="checkbox" checked aria-label="Show grid">
+            <svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Grid</span>
+          </label>
+          <label title="Show guides">
+            <input id="guides" type="checkbox" checked aria-label="Show guides">
+            <svg class="icon" aria-hidden="true"><use href="#i-guides"/></svg><span>Guides</span>
+          </label>
+          <label class="edit-only" title="Snap to grid">
+            <input id="snap" type="checkbox" checked aria-label="Snap to grid">
+            <svg class="icon" aria-hidden="true"><use href="#i-snap"/></svg><span>Snap</span>
+          </label>
+        </div>
+      </div>
+      <div id="workspace">
+        <svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="group" aria-label="Crochet chart. Choose a stitch, then click or tap to draw." aria-describedby="tips"></svg>
+      </div>
+      <div class="chart-tools">
+        <div class="edit-only" id="selection-tools" role="group" aria-label="Selected symbols">
+          <button id="rotate-left" disabled class="icon-button" aria-label="Rotate left 15 degrees" title="Rotate left 15°"><svg class="icon" aria-hidden="true"><use href="#i-rotate"/></svg></button>
+          <button id="rotate-right" disabled class="icon-button" aria-label="Rotate right 15 degrees" title="Rotate right 15°"><svg class="icon mirror" aria-hidden="true"><use href="#i-rotate"/></svg></button>
+          <button id="flip" disabled class="icon-button" aria-label="Flip horizontally" title="Flip horizontally"><svg class="icon" aria-hidden="true"><use href="#i-flip"/></svg></button>
+          <button id="duplicate-selection" disabled class="icon-button" aria-label="Duplicate selected symbols" title="Duplicate selection"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          <button id="delete-selection" disabled class="icon-button danger" aria-label="Delete selected symbols" title="Delete selection"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
+          <button id="clear-selection" disabled class="icon-button" aria-label="Clear selection" title="Deselect (Esc)"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="zoom-tools" role="group" aria-label="Chart zoom">
+          <button id="zoom-out" class="icon-button" aria-label="Zoom out" title="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <span id="zoom-level">100%</span>
+          <button id="zoom-in" class="icon-button" aria-label="Zoom in" title="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <button id="fit" class="icon-button" aria-label="Fit chart to view" title="Fit chart to view"><svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="inspector" aria-label="Rows and pattern">
+      <section class="row-panel" aria-labelledby="rows-title">
+        <div class="panel-top">
+          <h2 id="rows-title"><svg class="icon" aria-hidden="true"><use href="#i-rows"/></svg>Chart</h2>
+          <label class="highlight-toggle" title="Highlight the active row">
+            <input id="row-highlight" type="checkbox" checked aria-label="Highlight the active row">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </label>
+          <select class="edit-only" id="project-mode" aria-label="Chart layout" title="Changing layout rearranges every row">
+            <option value="rows">Rows</option>
+            <option value="rounds">Rounds</option>
+          </select>
+        </div>
+        <div id="rows" role="group" aria-label="Choose a row or round"></div>
+        <div class="row-actions edit-only">
+          <button id="add-row" class="tinted"><svg class="icon mini" aria-hidden="true"><use href="#i-plus"/></svg>Add</button>
+          <button id="row-copy" class="icon-button" aria-label="Duplicate row" title="Duplicate row or round"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          <button id="row-arrange" class="icon-button" aria-label="Arrange row" title="Arrange the active row or round"><svg class="icon" aria-hidden="true"><use href="#i-arrange"/></svg></button>
+          <button id="remove-row" class="icon-button danger" aria-label="Remove row" title="Remove row or round"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
+        </div>
+      </section>
+      <section class="row-editor" aria-label="Active row">
+        <div class="fields">
+          <label class="field">Name<input id="row-name" maxlength="120" autocomplete="off"></label>
+          <label class="field edit-only">Direction
+            <select id="row-direction">
+              <option value="rtl">Right to left</option>
+              <option value="ltr">Left to right</option>
+              <option value="cw">Clockwise</option>
+              <option value="ccw">Counterclockwise</option>
+            </select>
+          </label>
+        </div>
+        <div id="row-summary" aria-live="polite"></div>
+        <label class="field">Notes
+          <textarea id="row-note" rows="2" maxlength="1000" placeholder="Add a note for this row…"></textarea>
+        </label>
+      </section>
+      <section class="pattern-tools edit-only" aria-label="Pattern tools">
+        <label class="field" for="row-insert">Stitch sequence</label>
+        <div class="inline-actions">
+          <input id="row-insert" type="text" placeholder="3 dc, 2 ch" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="sequence-tip">
+          <button id="insert-sequence" class="outlined">Insert</button>
+        </div>
+        <p class="hint" id="sequence-tip">Try [dc, ch] x 3. Appending leaves existing symbols in place.</p>
+        <label class="field" for="repeat-count">Total repeats</label>
+        <div class="inline-actions">
+          <input id="repeat-count" type="number" inputmode="numeric" min="2" max="36" value="4" aria-describedby="repeat-tip">
+          <button id="repeat-row" class="outlined"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg>Repeat</button>
+        </div>
+        <p class="hint" id="repeat-tip">Includes the original. Repeats your selection or the whole active row.</p>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span id="status" role="status" aria-live="polite" aria-atomic="true">Opening chart…</span>
+    <span id="stitch-count"></span>
+    <span class="edit-only" id="selection-status"></span>
+    <button id="keyboard-help" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg><span>Shortcuts</span></button>
+  </footer>
+
+  <dialog id="shortcut-dialog" aria-labelledby="shortcut-heading">
+    <div class="panel-top">
+      <h2 id="shortcut-heading">Keyboard shortcuts</h2>
+      <form method="dialog">
+        <button class="icon-button" aria-label="Close shortcuts" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </form>
+    </div>
+    <dl class="shortcuts">
+      <dt>Select, draw, pan</dt><dd><kbd>V</kbd> <kbd>B</kbd> <kbd>H</kbd></dd>
+      <dt>Add to selection</dt><dd><kbd>Shift</kbd> + click</dd>
+      <dt>Replace a stitch in Draw</dt><dd><kbd>Shift</kbd> + click</dd>
+      <dt>Deselect and exit Draw</dt><dd><kbd>Esc</kbd></dd>
+      <dt>Move selected stitches</dt><dd><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></dd>
+      <dt>Move by ten units</dt><dd><kbd>Shift</kbd> + arrow</dd>
+      <dt>Delete selected stitches</dt><dd><kbd>Delete</kbd></dd>
+      <dt>Copy, paste</dt><dd><kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>V</kbd></dd>
+      <dt>Undo</dt><dd><kbd>Ctrl</kbd> + <kbd>Z</kbd></dd>
+      <dt>Redo</dt><dd><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></dd>
+      <dt>Save an editable file</dt><dd><kbd>Ctrl</kbd> + <kbd>S</kbd></dd>
+      <dt>Step in Read mode</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
+    </dl>
+    <p class="hint">On Mac, use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>.</p>
+  </dialog>
+  <section id="print-output" aria-label="Print preview"></section>
+  <noscript>Enable JavaScript to draw, save and export crochet charts in Loopwork.</noscript>
+</body>
 </html>
