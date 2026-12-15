@@ -1,6 +1,51 @@
 // UI text only: never translate project values, stitch notation, or key bindings.
 const STORAGE_KEY = 'hosttik.crochet-v2.locale.v1';
 const MESSAGES = Object.freeze({
+  'New chart': 'Новая схема',
+  'Brush': 'Кисть',
+  'Paint stitches (B)': 'Рисовать кистью (B)',
+  'Build rows': 'Заполнить ряды',
+  'Fill rows or rounds with stitches': 'Заполнить ряды или круги обозначениями',
+  'Build': 'Заполнить',
+  'Drag to paint a trail of stitches.': 'Проведите кистью, чтобы добавить несколько обозначений.',
+  'Pick a layout and start with as much or as little as you like.': 'Выберите тип схемы и сколько петель добавить для начала.',
+  'Close new chart': 'Закрыть создание схемы',
+  'Chart layouts': 'Типы схем',
+  'Work back and forth': 'Вязать поворотными рядами',
+  'Work from the center': 'Вязать от центра',
+  'Freeform': 'Свободная схема',
+  'Start with a blank chart': 'Начать с пустой схемы',
+  'Edit an example motif': 'Изменить готовый мотив',
+  'Starting symbols': 'Знаков в первом круге',
+  'Symbols per row': 'Знаков в ряду',
+  'Symbols per round': 'Знаков в круге',
+  'Stitch': 'Петля',
+  'Add a foundation chain': 'Добавить начальную цепочку',
+  'Cancel': 'Отмена',
+  'Create chart': 'Создать схему',
+  'Build rows or rounds': 'Заполнить ряды или круги',
+  'Lay out stitches without placing each one by hand.': 'Добавляйте сразу несколько петель, не расставляя их по одной.',
+  'Close builder': 'Закрыть заполнение',
+  'How to add stitches': 'Способ добавления петель',
+  'One stitch type': 'Один тип петель',
+  'Sequences': 'Последовательности',
+  'Quantity': 'Количество',
+  'One sequence per row or round': 'Одна последовательность на ряд или круг',
+  'For a repeat, try [sc, ch] x 4.': 'Для повтора попробуйте [sc, ch] x 4.',
+  'Where to add': 'Куда добавить',
+  'Add new rows or rounds': 'Создать новые ряды или круги',
+  'Append to the active row or round': 'Продолжить активный ряд или круг',
+  'Replace selected symbols': 'Заменить выделенные обозначения',
+  'Add stitches': 'Добавить петли',
+  '{count} symbols across {rows} rows': 'Знаков: {count} · рядов: {rows}',
+  'Add a row or round': 'Добавить ряд или круг',
+  'Brush stroke: {count} symbols': 'Кистью добавлено знаков: {count}',
+  'Visual fill': 'Заполнение',
+  'Several rows from text': 'Несколько рядов из текста',
+  'Add to chart': 'Добавить в схему',
+  'Draw on the canvas or use Build to add a row in one go.': 'Рисуйте на схеме или нажмите «Заполнить», чтобы добавить сразу целый ряд.',
+  'Brush: drag to place several stitches. Release to undo the whole stroke at once.': 'Проведите кистью по схеме, чтобы добавить несколько петель. Когда отпустите, их можно будет отменить одним действием.',
+  'No symbols yet': 'Пока нет обозначений',
   'Loopwork · Crochet Scheme Editor': 'Loopwork · Редактор схем вязания крючком',
   'Draw crochet charts with stitch symbols, repeat a motif, follow a row at a time and export your pattern. Your projects stay in this browser.': 'Рисуйте схемы вязания крючком, повторяйте мотивы, читайте схему по рядам и экспортируйте её. Проекты хранятся в этом браузере.',
   'Projects': 'Проекты',
@@ -219,7 +264,7 @@ const MESSAGES = Object.freeze({
   'Unknown chart template.': 'Неизвестный шаблон схемы.'
 });
 
-const DYNAMIC = '#project-list, #rows, #legend, #palette, #row-summary, #tips, #status, #stitch-count, #selection-status, #zoom-level, #print-output, #canvas, [contenteditable], [data-i18n-skip]';
+const DYNAMIC = '#project-list, #rows, #legend, #palette, #row-summary, #tips, #status, #stitch-count, #selection-status, #start-preview, #build-preview, #start-count-label, #start-rows-label, #start-stitch, #build-stitch, #zoom-level, #print-output, #canvas, [contenteditable], [data-i18n-skip]';
 const TRANSLATABLE_ATTRIBUTES = ['aria-label', 'title', 'placeholder'];
 const RU_PLURALS = new Intl.PluralRules('ru');
 let locale = 'en';

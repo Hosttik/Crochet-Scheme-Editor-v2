@@ -1,4 +1,4 @@
-import { validateProject } from './model.js?v=0.1.1';
+import { validateProject } from './model.js?v=0.2.0';
 
 // GitHub Pages shares this origin with v1. Never clear or enumerate the store.
 export const LIBRARY_KEY = 'hosttik.crochet-v2.library.v1';

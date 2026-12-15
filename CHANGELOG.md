@@ -1,5 +1,12 @@
 # Changes
 
+## 0.2.0
+
+- A single New chart menu for rows, rounds, a blank canvas and an editable example.
+- A visible builder beside the canvas: symbol × quantity, multi-row text and in-place replacement.
+- Multi-stitch drawing with one undo per stroke; one-click selection inside an existing group.
+- Shorter phone workflow, inline preview/invalid-line reporting and RU/EN labels.
+
 ## 0.1.1
 
 - English and Russian UI, crochet abbreviations, starter projects and export legends.

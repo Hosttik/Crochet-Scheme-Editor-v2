@@ -1,8 +1,9 @@
-import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.1.1';
-import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.1.1';
-import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.1.1';
-import {ringCentre,repeated,appendPositions,arcSpan,spreadRing} from './editor-ops.js?v=0.1.1';
-import {getLocale,initLocale,t} from './i18n.js?v=0.1.1';
+import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.2.0';
+import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.2.0';
+import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.2.0';
+import {ringCentre,repeated,appendPositions,arcSpan,spreadRing} from './editor-ops.js?v=0.2.0';
+import {getLocale,initLocale,t} from './i18n.js?v=0.2.0';
+import {createQuickProject,parseRowLines,previewCounts} from './quickstart.js?v=0.2.0';
 initLocale();
 
 const $ = id => document.getElementById(id);
@@ -116,14 +117,14 @@ function apply(label,fn) {
     if(result?.rowId)activeRowId=result.rowId;
     if(result?.selection)selected=new Set(result.selection);
     history.push(before);if(history.length>60)history.shift();future=[];
-    sync();save(label);
-  } catch(e){showError(e);}
+    sync();save(label);return true;
+  } catch(e){showError(e);return false;}
 }
 function undo(){flushText();if(!history.length)return;future.push(snapshot());restore(history.pop());save('Undid last change');}
 function redo(){flushText();if(!future.length)return;history.push(snapshot());restore(future.pop());save('Redid last change');}
 function requestCanvas() {
   if($('zoom-level'))$('zoom-level').textContent=Math.round(zoom*100)+'%';
-  if(!pendingFrame)pendingFrame=requestAnimationFrame(()=>{pendingFrame=0;renderCanvas(svg,project,canvasState());});
+  if(!pendingFrame)pendingFrame=requestAnimationFrame(()=>{pendingFrame=0;renderCanvas(svg,displayChart(),canvasState());});
 }
 function listProjects() {
   if(!$('project-list'))return;
@@ -131,7 +132,7 @@ function listProjects() {
   $('project-list').replaceChildren(...opts);
 }
 function helpText() {
-  return readMode?'Read mode: focus a row or round. Use Prev / Next to advance.':(tool==='draw'?'Click or tap to place a stitch. Escape returns to Select.':tool==='pan'?'Drag to move around the chart.':'Drag a stitch to move it. Shift+click or drag an empty area to select multiple stitches.');
+  return readMode?'Read mode: focus a row or round. Use Prev / Next to advance.':(tool==='draw'?'Brush: drag to place several stitches. Release to undo the whole stroke at once.':tool==='pan'?'Drag to move around the chart.':'Drag a stitch to move it. Shift+click or drag an empty area to select multiple stitches.');
 }
 function setTool(nextTool){
   if(readMode&&nextTool!=='pan')return;
@@ -301,19 +302,45 @@ function fit(){
   zoom=Math.max(.01,Math.min(3,raw));
   requestCanvas();
 }
-function insertAt(point) {
-  if(readMode)return;
-  const p=snapPoint(point);
-  if(row().stitches.some(s=>s.x===p.x&&s.y===p.y)){message('There is already a stitch here. Turn off snap or use Select to move it.');return;}
-  apply(t('Added {stitch}',{stitch:getLocale()==='ru'?paletteById.get(type)?.labelRu:paletteById.get(type)?.label}),pj=>{
-    assert(count()<LIMIT,t('This chart has reached {limit} symbols.',{limit:LIMIT}));
-    const r=pj.rows.find(r=>r.id===activeRowId)??pj.rows[0];
-    const centre=ringCentre(pj);
-    const angle=pj.mode==='rounds'&&type!=='mr'?Math.atan2(p.x-centre.x,centre.y-p.y)*180/Math.PI:0;
-    const s=makeStitch(type,p.x,p.y,{color,rotation:rotation(angle)});
-    r.stitches.push(s);return{selection:[s.id]};
-  });
+const brushKey=(x,y)=>Math.floor(x/16)+':'+Math.floor(y/16);
+function brushAdd(g,p) {
+  const pos=snapPoint(p), x=Math.floor(pos.x/16), y=Math.floor(pos.y/16);
+  if(g.drafts.length>=g.available)return;
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)
+    if((g.buckets.get((x+dx)+':'+(y+dy))||[]).some(a=>Math.hypot(pos.x-a.x,pos.y-a.y)<15))return;
+  const c=g.centre;
+  const angle=project.mode==='rounds'&&g.type!=='mr'?Math.atan2(pos.x-c.x,c.y-pos.y)*180/Math.PI:0;
+  const s=makeStitch(g.type,pos.x,pos.y,{color:g.color,rotation:rotation(angle)});
+  g.drafts.push(s);
+  const k=brushKey(s.x,s.y), b=g.buckets.get(k)||[];
+  b.push(s);g.buckets.set(k,b);
 }
+function startBrush(e,p) {
+  if(gesture)return;
+  const r=row();
+  const g={kind:'brush',last:p,carry:0,pointerId:e.pointerId,rowId:r.id,drafts:[],available:LIMIT-count(),type,color,centre:ringCentre(project),buckets:new Map()};
+  if(!g.available){message(t('This chart has reached {limit} symbols.',{limit:LIMIT}),true);return;}
+  for(const s of r.stitches){
+    const k=brushKey(s.x,s.y), b=g.buckets.get(k)||[];
+    b.push(s);g.buckets.set(k,b);
+  }
+  gesture=g;
+  brushAdd(g,p);svg.setPointerCapture?.(e.pointerId);requestCanvas();
+}
+function moveBrush(g,p){
+  if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return;
+  const a=g.last, dx=p.x-a.x,dy=p.y-a.y,d=Math.hypot(dx,dy),space=30;
+  if(!d)return;
+  for(let n=space-g.carry;n<=d&&g.drafts.length<g.available;n+=space)
+    brushAdd(g,{x:a.x+dx*n/d,y:a.y+dy*n/d});
+  g.carry=(g.carry+d)%space;g.last=p;requestCanvas();
+}
+function displayChart(){
+  const g=gesture;
+  if(g?.kind!=='brush'||!g.drafts.length)return project;
+  return {...project,rows:project.rows.map(r=>r.id!==g.rowId?r:{...r,stitches:[...r.stitches,...g.drafts]})};
+}
+
 function editSelected(label,changer){
   if(!selected.size||readMode)return;
   apply(label,p=>{for(const r of p.rows)for(const s of r.stitches)if(selected.has(s.id))changer(s,r);});
@@ -386,7 +413,7 @@ function insertSequence(){
       const list=arr.map(t=>makeStitch(t,0,0,{color}));
       if(r.stitches.length)r.stitches.push(...appendPositions(r.stitches,list,p,r.direction,Math.max(0,i)));
       else {r.stitches.push(...list);p.rows[Math.max(0,i)]=arrangeOne(p,r,Math.max(0,i));}
-      return {selection:list.map(a=>a.id)};
+      return {selection:[]};
     });
     if($('row-insert'))$('row-insert').value='';
   } catch(e){showError(e);}
@@ -411,8 +438,8 @@ function pointerDown(e){
   const target=e.target.closest?.('[data-stitch-id]')?.getAttribute('data-stitch-id');
   if(tool==='draw'&&e.button===0&&!readMode) {
     if(target&&e.shiftKey){apply('Replaced stitch',p=>{for(const r of p.rows){const s=r.stitches.find(s=>s.id===target);if(s){s.type=type;return{rowId:r.id,selection:[s.id]};}}});}
-    else if(target)message('This position is occupied. Shift+click replaces the symbol.');
-    else insertAt(point);e.preventDefault();return;
+    else startBrush(e,point);
+    e.preventDefault();return;
   }
   let kind;
   if(tool==='pan'||e.button===1||readMode)kind='pan';
@@ -427,11 +454,12 @@ function pointerDown(e){
     if(!e.shiftKey)selected.clear();
     kind='box';sync();
   }
-  gesture={kind,p:point,q:point,dx:0,dy:0,screenX:e.clientX,screenY:e.clientY,pan:{...pan},pointerId:e.pointerId,moved:false};
+  gesture={kind,p:point,q:point,dx:0,dy:0,screenX:e.clientX,screenY:e.clientY,pan:{...pan},pointerId:e.pointerId,targetId:target,multi:e.shiftKey,moved:false};
   svg.setPointerCapture?.(e.pointerId);e.preventDefault();
 }
 function pointerMove(e) {
   const g=gesture;if(!g||e.pointerId!==g.pointerId)return;
+  if(g.kind==='brush'){moveBrush(g,screenPoint(svg,e.clientX,e.clientY));return;}
   if(!g.moved&&Math.hypot(e.clientX-g.screenX,e.clientY-g.screenY)<4)return;
   g.moved=true;
   const p=screenPoint(svg,e.clientX,e.clientY);
@@ -448,7 +476,17 @@ function pointerMove(e) {
 }
 function pointerUp(e,cancel=false) {
   if(!gesture||e.pointerId!==gesture.pointerId)return;
-  const g=gesture;gesture=null;
+  const g=gesture;
+  if(!cancel&&g.kind==='brush')moveBrush(g,screenPoint(svg,e.clientX,e.clientY));
+  gesture=null;
+  if(!cancel&&g.kind==='brush'){
+    if(g.drafts.length)apply(t('Brush stroke: {count} symbols',{count:g.drafts.length}),p=>{
+      const r=p.rows.find(x=>x.id===g.rowId); if(!r)return false;
+      r.stitches.push(...g.drafts);return {rowId:r.id,selection:g.drafts.map(s=>s.id)};
+    });
+    else message('This position is occupied. Shift+click replaces the symbol.');
+  }
+  if(!cancel&&!g.moved&&g.kind==='drag'&&g.targetId&&!g.multi){selected=new Set([g.targetId]);sync();}
   if(!cancel&&g.moved&&g.kind==='drag'&&(g.dx||g.dy))editSelected('Moved selected symbols',s=>{s.x=tidy(s.x+g.dx);s.y=tidy(s.y+g.dy);});
   if(!cancel&&g.moved&&g.kind==='box'){
     for(const s of allStitches())if(s.x>=Math.min(g.p.x,g.q.x)&&s.x<=Math.max(g.p.x,g.q.x)&&s.y>=Math.min(g.p.y,g.q.y)&&s.y<=Math.max(g.p.y,g.q.y))selected.add(s.id);
@@ -459,7 +497,10 @@ function pointerUp(e,cancel=false) {
 function key(e) {
   const el=e.target,k=e.key.toLowerCase(), mod=e.ctrlKey||e.metaKey;
   if(mod&&k==='s'){e.preventDefault();flushText();try{downloadJson(project);}catch(ex){showError(ex);}return;}
-  if(el?.closest?.('input, textarea, select, [contenteditable], [role="dialog"]'))return;
+  if(k==='escape'&&!el?.closest?.('dialog,[role="dialog"]')){
+    selected.clear();setTool('select');sync();return;
+  }
+  if(el?.closest?.('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))return;
   if(mod&&k==='z'){e.preventDefault();if(!readMode)(e.shiftKey?redo:undo)();}
   else if(mod&&k==='y'){e.preventDefault();if(!readMode)redo();}
   else if(mod&&k==='c'){if(selected.size){e.preventDefault();copySelected();}}
@@ -470,6 +511,8 @@ function key(e) {
   else if(!mod&&k==='v')setTool('select');
   else if(!mod&&k==='b')setTool('draw');
   else if(!mod&&k==='h')setTool('pan');
+  else if(!mod&&k==='n'){e.preventDefault();openStart();}
+  else if(!mod&&k==='e'){e.preventDefault();openBuild();}
   else if(!mod&&(/^(arrowleft|arrowright|arrowup|arrowdown)$/).test(k)){
     if(readMode){e.preventDefault();moveRow(k==='arrowleft'||k==='arrowup'?-1:1);}
     else if(selected.size){const d=e.shiftKey?10:1;const dx=k==='arrowleft'?-d:k==='arrowright'?d:0,dy=k==='arrowup'?-d:k==='arrowdown'?d:0;e.preventDefault();editSelected('Nudged selected symbols',s=>{s.x+=dx;s.y+=dy;});}
@@ -566,6 +609,168 @@ button('export-png',async()=>{flushText();try{await downloadPng(renderSvgMarkup(
 button('print',safePrint);
 button('keyboard-help',()=>{const d=$('shortcut-dialog');if(d?.showModal)d.showModal();});
 document.addEventListener('loopwork:locale',()=>{initPalette();sync();if(!staleSave&&!storageIssue)message('Opened local chart');});
+let startKind='rows', buildMode='simple';
+const smallNumber=(id,max,min=1)=>{
+  const raw=$(id)?.value;
+  const n=Number(raw);
+  if(!raw?.trim()||!Number.isInteger(n)||n<min||n>max)throw new Error('Use a whole number between '+min+' and '+max+'.');
+  return n;
+};
+function buildPalette(id,preferred){
+  const node=$(id);if(!node)return;
+  const curr=node.value||preferred;
+  node.replaceChildren(...PALETTE.filter(p=>p.id!=='spacer'&&(id!=='start-stitch'||p.id!=='mr')).map(p=>new Option(
+    getLocale()==='ru'?(p.abbrRu||p.abbr)+' · '+(p.labelRu||p.label):p.abbr+' · '+p.label,p.id
+  )));
+  if([...node.options].some(o=>o.value===curr))node.value=curr;else node.value='sc';
+}
+function startOpts(){
+  const special=startKind==='free'||startKind==='granny';
+  return {kind:startKind,title:$('start-title')?.value||'',count:special?12:smallNumber('start-count',120),
+    rowCount:special?1:smallNumber('start-rows',100),type:$('start-stitch')?.value||defaultType,
+    foundation:startKind==='rows'&&checkbox('start-foundation',true),lang:getLocale()};
+}
+function preview(id,message,bad=false){
+  const n=$(id);if(n){n.textContent=t(message);n.dataset.state=bad?'error':'ok';}
+}
+function setStartKind(kind,reset=false){
+  startKind=kind;
+  for(const node of document.querySelectorAll('[data-start-kind]'))node.setAttribute('aria-pressed',String(node.dataset.startKind===kind));
+  const options=$('start-options');
+  if(options)options.hidden=kind==='free'||kind==='granny';
+  if($('start-count-label'))$('start-count-label').textContent=t(kind==='rounds'?'Starting symbols':'Symbols per row');
+  if($('start-rows-label'))$('start-rows-label').textContent=t(kind==='rounds'?'Rounds':'Rows');
+  if($('start-foundation-field'))$('start-foundation-field').hidden=kind!=='rows';
+  if(reset){
+    if($('start-count'))$('start-count').value=kind==='rounds'?'6':'14';
+    if($('start-rows'))$('start-rows').value='3';
+    if($('start-stitch'))$('start-stitch').value='sc';
+  }
+  showStartPreview();
+}
+function showStartPreview(){
+  try{
+    const opts=startOpts(), v=previewCounts(opts);
+    preview('start-preview', opts.kind==='free' ? 'Draw on the canvas or use Build to add a row in one go.' :
+      t('{count} symbols across {rows} rows',{count:v.symbols,rows:v.rows}));
+    setButton('start-confirm',true);
+  }catch(e){preview('start-preview',e.message,true);setButton('start-confirm',false);}
+}
+function openStart(){
+  if(readMode)showRead();
+  buildPalette('start-stitch','sc');
+  if($('start-title'))$('start-title').value='';
+  setStartKind('rows',true);
+  $('start-dialog')?.showModal?.();
+}
+function setBuildMode(nextMode){
+  buildMode=nextMode;
+  $('build-simple')?.setAttribute('aria-pressed',String(buildMode==='simple'));
+  $('build-text')?.setAttribute('aria-pressed',String(buildMode==='text'));
+  if($('build-simple-fields'))$('build-simple-fields').hidden=buildMode!=='simple';
+  if($('build-text-fields'))$('build-text-fields').hidden=buildMode!=='text';
+  showBuildPreview();
+}
+function buildPlan(){
+  const target=$('build-target')?.value||'add';
+  let tokens;
+  if(buildMode==='simple') tokens=[Array(target==='replace'?1:smallNumber('build-count',LIMIT)).fill($('build-stitch')?.value||type)];
+  else tokens=parseRowLines($('build-sequences')?.value||'',getLocale());
+  assert(tokens.length&&tokens.every(line=>line.length),'Enter at least one row of symbols.');
+  let n=tokens.reduce((s,row)=>s+row.length,0);
+  if(target==='replace'){
+    const c=current();
+    assert(c.length>0,'Select one or more symbols first.');
+    assert(tokens.length===1&&(n===1||n===c.length),'Use one symbol, or exactly one per selected position.');
+    n=c.length;
+  }else{
+    assert(n+count()<=LIMIT,t('This would exceed {limit} symbols.',{limit:LIMIT}));
+    const reuse=target==='append'||(row()===project.rows.at(-1)&&!row().stitches.length&&!row().note);
+    assert(project.rows.length+tokens.length-Number(reuse)<=100,'A chart can have up to 100 rows or rounds.');
+  }
+  return {target,tokens,n};
+}
+function showBuildPreview(){
+  const q=$('build-count'), replacing=buildMode==='simple'&&$('build-target')?.value==='replace';
+  if(q){
+    if(replacing&&!q.disabled){q.dataset.lastCount=q.value;q.value='1';}
+    else if(!replacing&&q.disabled){q.value=q.dataset.lastCount||'12';}
+    q.disabled=replacing;
+  }
+  try{
+    const {target,tokens,n}=buildPlan();
+    preview('build-preview',target==='replace'?t('{count} selected',{count:n}):t('{count} symbols across {rows} rows',{count:n,rows:tokens.length}));
+    setButton('build-confirm',true);
+  }catch(e){preview('build-preview',e.message,true);setButton('build-confirm',false);}
+}
+function openBuild(){
+  if(readMode)showRead();
+  buildPalette('build-stitch',type);
+  if($('build-stitch'))$('build-stitch').value=type;
+  if($('build-count'))$('build-count').value='12';
+  if($('build-sequences'))$('build-sequences').value='';
+  if($('build-target'))$('build-target').value='add';
+  setBuildMode('simple');
+  $('build-dialog')?.showModal?.();
+}
+function confirmBuild(){
+  try{
+    const {target,tokens,n}=buildPlan();
+    const result=apply(target==='replace'?'Replaced selected symbols':t('Added {count} symbols from sequence',{count:n}),p=>{
+      if(target==='replace'){
+        let k=0;
+        for(const r of p.rows)for(const item of r.stitches)if(selected.has(item.id)){
+          item.type=tokens[0][tokens[0].length===1?0:k++];
+          if(['fpdc','bpdc'].includes(item.type))item.flip=false;
+        }
+        return {selection:[...selected]};
+      }
+      let lastId=activeRowId;
+      for(let j=0;j<tokens.length;j++){
+        let at=p.rows.findIndex(r=>r.id===activeRowId);
+        const tail=p.rows.at(-1);
+        const useExisting=j===0&&(target==='append'||(p.rows[at]===tail&&!tail.stitches.length&&!tail.note));
+        if(!useExisting){newRow(p);at=p.rows.length-1;}
+        const r=p.rows[at], list=tokens[j].map(k=>makeStitch(k,0,0,{color}));
+        if(r.stitches.length)r.stitches.push(...appendPositions(r.stitches,list,p,r.direction,at));
+        else {r.stitches=list;p.rows[at]=arrangeOne(p,r,at);}
+        lastId=r.id;
+      }
+      return {rowId:lastId,selection:[]};
+    });
+    if(result){
+      $('build-dialog')?.close();fit();
+      // Keep the command visible after completing the operation on mobile.
+      $('quick-build')?.focus({preventScroll:true});
+    }
+  }catch(e){preview('build-preview',e.message,true);}
+}
+for(const btn of document.querySelectorAll('[data-start-kind]'))btn.addEventListener('click',()=>setStartKind(btn.dataset.startKind,true));
+for(const id of ['start-count','start-rows','start-stitch','start-foundation'])on(id,'input',showStartPreview);
+for(const id of ['build-count','build-stitch','build-sequences','build-target'])on(id,'input',showBuildPreview);
+button('quick-start',openStart);button('quick-build',openBuild);
+button('build-simple',()=>setBuildMode('simple'));button('build-text',()=>setBuildMode('text'));
+button('start-confirm',()=>{
+  try{
+    if(db.projects.length>=30)throw new Error('This browser library already has 30 charts. Export a backup and remove a chart before adding another.');
+    addProject(createQuickProject(startOpts()),'Created a new chart');
+    $('start-dialog')?.close();
+    if(startKind==='free')setTool('draw');
+  }catch(e){preview('start-preview',e.message,true);}
+});
+button('build-confirm',confirmBuild);
+on('build-dialog','keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();if(!$('build-confirm')?.disabled)confirmBuild();}});
+on('start-dialog','keydown',e=>{
+  if(e.key==='Enter'&&(e.metaKey||e.ctrlKey||e.target.matches?.('input:not([type="checkbox"])'))){
+    e.preventDefault();$('start-confirm')?.click();
+  }
+});
+document.addEventListener('loopwork:locale',()=>{
+  buildPalette('start-stitch','sc');buildPalette('build-stitch',type);
+  if($('start-dialog')?.open)setStartKind(startKind,false);
+  if($('build-dialog')?.open)showBuildPreview();
+});
+
 initPalette();setTool('select');fit();sync();
 if(storageIssue)message(t('Local save unavailable: {reason} Download JSON to keep your work.',{reason:t(storageIssue)}),true);
 else if(initialLibraryEmpty)save();

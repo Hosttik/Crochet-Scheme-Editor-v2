@@ -6,6 +6,8 @@ Loopwork is a browser editor for **crochet symbol charts**, not a colour-per-cel
 
 ## A practical workflow
 
+**New chart** starts a whole swatch or a basic circle in one operation. **Build** opens beside the canvas for single-symbol fill, one sequence per line, or replacement in the same positions. **Brush** places a series by dragging; Undo reverses the complete stroke. [Why the workflow changed](docs/workflow-0.2.md).
+
 1. Open a ready-to-edit granny square or swatch, or choose **Blank chart** and **New project**.
 2. Select **Rounds** or **Rows** and add a row. Pick a stitch and click the canvas. Use **Select** to drag symbols, Shift-click to add to your selection, and **Draw + Shift-click** to replace a symbol in place. Selecting and then choosing a palette symbol also replaces the selection.
 3. Type e.g. `3 dc, 2 ch` or `[dc, ch] x 3` to append stitches in order. **Arrange** explicitly spaces the active row or round. Manual positioning is preserved on append.

@@ -109,6 +109,86 @@ try{
    await mobile.locator('#locale-toggle').click();
    assert.equal(await mobile.locator('html').getAttribute('lang'),'en');
  }
+ if(await page.locator('#quick-start').count()){
+   // Exercise real buttons from the principal editing surface, no hidden DOM shortcuts.
+   await click('quick-start');
+   await page.locator('[data-start-kind="rows"]').click();
+   await page.locator('#start-count').fill('14');
+   await page.locator('#start-rows').fill('3');
+   await page.locator('#start-foundation').check();
+   await click('start-confirm');
+   let q=await read();
+   assert.deepEqual(q.project.rows.map(r=>r.stitches.length),[15,14,14,14]);
+   assert(q.project.rows[0].stitches.every(x=>x.type==='ch'));
+   assert.deepEqual(q.project.rows.map(r=>r.direction),['rtl','ltr','rtl','ltr']);
+   const prev=structuredClone(q.project.rows);
+   await click('quick-build');await page.locator('#build-count').fill('8');await click('build-confirm');
+   q=await read();assert.equal(q.project.rows.at(-1).stitches.length,8);
+   assert.deepEqual(q.project.rows.slice(0,-1),prev,'Adding a new row moved existing symbols');
+   await click('undo');assert.deepEqual((await read()).project.rows,prev);
+   await click('quick-build');await click('build-text');
+   await page.locator('#build-sequences').fill(`Row 5: 4 sc
+Row 6: [sc, ch] x 3`);
+   await click('build-confirm');assert.deepEqual((await read()).project.rows.slice(-2).map(r=>r.stitches.length),[4,6]);
+   await click('undo');assert.deepEqual((await read()).project.rows,prev);
+
+   await click('quick-start');await page.locator('[data-start-kind="rounds"]').click();await click('start-confirm');
+   q=await read();assert.equal(q.project.mode,'rounds');
+   assert.equal(q.project.rows.flatMap(r=>r.stitches).filter(s=>s.type==='mr').length,1);
+   const posts=q.project.rows.map(r=>r.stitches.reduce((a,s)=>a+(s.type==='inc'?2:s.type==='sc'?1:0),0));
+   assert.deepEqual(posts,[6,12,18]);
+   const radii=q.project.rows.map(r=>Math.max(...r.stitches.map(s=>Math.hypot(s.x,s.y))));
+   assert(radii.every((r,i)=>!i||r-radii[i-1]>20),'Adjacent rounds overlap');
+
+   const replaceBefore=await read();
+   const clickSymbol=page.locator('#canvas [data-stitch-id]').filter({visible:true}).nth(2);
+   await clickSymbol.click();
+   await click('quick-build');await page.locator('#build-target').selectOption('replace');
+   await page.locator('#build-stitch').selectOption('dc');assert(await page.locator('#build-count').isDisabled());await click('build-confirm');
+   const after=await read(), old=replaceBefore.project.rows.flatMap(r=>r.stitches), next=after.project.rows.flatMap(r=>r.stitches);
+   assert.deepEqual(old.map(s=>[s.id,s.x,s.y]),next.map(s=>[s.id,s.x,s.y]),'Replace changed geometry or IDs');
+   assert.equal(next.filter((s,i)=>s.type!==old[i].type).length,1);
+   await click('undo');assert.deepEqual((await read()).project.rows,replaceBefore.project.rows);
+
+   await click('quick-start');await page.locator('[data-start-kind="free"]').click();await click('start-confirm');
+   assert.equal((await read()).count,0);
+   const bounds=await page.locator('#canvas').boundingBox();
+   await page.mouse.move(bounds.x+bounds.width*.25,bounds.y+bounds.height*.36);
+   await page.mouse.down();await page.mouse.move(bounds.x+bounds.width*.74,bounds.y+bounds.height*.52,{steps:10});
+   assert.equal((await read()).count,0,'Brush committed before pointerup');
+   await page.mouse.up();
+   const stroke=(await read()).count;assert(stroke>=6,'Brush did not place a series: '+stroke);
+   await click('undo');assert.equal((await read()).count,0);
+   await click('redo');assert.equal((await read()).count,stroke);
+   await page.locator('[data-tool="select"]').click();
+   await page.locator('#canvas [data-stitch-id]').filter({visible:true}).nth(2).click();
+   const groupBefore=(await read()).project.rows.flatMap(r=>r.stitches);
+   await page.locator('#palette [data-type="tr"]').click();
+   const groupAfter=(await read()).project.rows.flatMap(r=>r.stitches);
+   assert.equal(groupAfter.filter((v,j)=>v.type!==groupBefore[j].type).length,1,'Click in selected group must select one symbol');
+   const savedDraft=(await read()).project;
+   await click('quick-build');await click('build-text');
+   await page.locator('#build-sequences').fill(`3 dc
+
+[sc, ch`);
+   assert(await page.locator('#build-confirm').isDisabled());
+   assert.match(await page.locator('#build-preview').innerText(),/3/);
+   await page.locator('#build-dialog').press('Escape');
+   assert.deepEqual((await read()).project,savedDraft,'Invalid preview or cancellation changed the chart');
+
+   await mobile.locator('#quick-start').click();
+   await mobile.locator('[data-start-kind="rows"]').click();
+   await mobile.locator('#start-confirm').click();
+   const mobileState=await mobile.evaluate(()=>window.crochetTestState());
+   assert.deepEqual(mobileState.project.rows.map(r=>r.stitches.length),[15,14,14,14]);
+   const buildBounds=await mobile.locator('#quick-build').boundingBox();
+   assert(buildBounds.y<844,'Quick build is below the first mobile screen');
+   await mobile.locator('#quick-build').click();
+   assert(await mobile.locator('#build-confirm').isVisible());
+   await mobile.locator('#build-count').fill('5');await mobile.locator('#build-confirm').click();
+   assert.equal((await mobile.evaluate(()=>window.crochetTestState())).project.rows.at(-1).stitches.length,5);
+   console.log('PASS 0.2: one-shot rows and rounds, visual fill, multiline, in-place replacement, brush one undo, mobile entry');
+ }
  assert.deepEqual(errors,[]);
  console.log('PASS: subpath desktop and mobile, row and radial repeat, 1-step undo/redo, persistence, untouched v1 key, read mode, JSON roundtrip and refusal, SVG/PNG/print');
 }finally{await browser.close();srv.close();}

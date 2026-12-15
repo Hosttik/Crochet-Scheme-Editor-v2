@@ -7,9 +7,9 @@
   <meta name="description" content="Draw crochet charts with stitch symbols, repeat a motif, follow a row at a time and export your pattern. Your projects stay in this browser.">
   <title>Loopwork · Crochet Scheme Editor</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23176953'/%3E%3Cpath fill='none' stroke='white' stroke-width='2' d='M4 13Q13 12 20 27M5 8Q18 6 25 24M7 23Q12 11 25 8M10 26Q16 14 29 13'/%3E%3C/svg%3E">
-  <meta name="application-version" content="0.1.1">
-  <link rel="stylesheet" href="./style.css?v=0.1.1">
-  <script type="module" src="./src/app.js?v=0.1.1"></script>
+  <meta name="application-version" content="0.2.0">
+  <link rel="stylesheet" href="./style.css?v=0.2.0">
+  <script type="module" src="./src/app.js?v=0.2.0"></script>
 </head>
 <body>
   <svg class="icon-sheet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -39,6 +39,13 @@
     <symbol id="i-snap" viewBox="0 0 24 24"><path d="M4 4h5v10a3 3 0 0 0 6 0V4h5v10a8 8 0 0 1-16 0ZM4 8h5m6 0h5"/></symbol>
     <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6Zm11-3h1"/></symbol>
     <symbol id="i-thread" viewBox="0 0 24 24"><path d="M3 18c4-5 6-9 11-9 8 0 7 9 1 9C10 18 9 6 16 4c3-1 6 1 5 4M3 6l3 3"/></symbol>
+    <symbol id="i-new" viewBox="0 0 24 24"><path d="M5 21V3h9l5 5v4m-5-9v5h5m-8 9h10m-5-5v10"/><path d="M5 21h7"/></symbol>
+    <symbol id="i-start-rows" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16M7 3v4m10 3v4M7 17v4"/></symbol>
+    <symbol id="i-start-free" viewBox="0 0 24 24"><path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m13-5v4a1 1 0 0 1-1 1h-4"/><path d="M12 9v6M9 12h6"/></symbol>
+    <symbol id="i-start-rounds" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 10v4m-2-2h4"/></symbol>
+    <symbol id="i-start-granny" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M11 12h2"/></symbol>
+    <symbol id="i-build" viewBox="0 0 24 24"><path d="M3 5h10M3 12h8M3 19h8m7-16v8m-4-4h8m-7 11 2 2 5-6"/></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24"><path d="m11 10 8-7a2 2 0 0 1 2.8 2.8l-7 8M9 12l2-2 4 4-2 2m-4-4c-4-.4-2 4-7 7 3 2 10 2 11-3Z"/></symbol>
   </svg>
 
   <header class="topbar">
@@ -54,6 +61,10 @@
       </svg>
       <span>Loopwork</span>
     </h1>
+    <button class="primary edit-only" id="quick-start" aria-haspopup="dialog" aria-label="New chart" title="New chart">
+      <svg class="icon" aria-hidden="true"><use href="#i-new"/></svg>
+      <span class="wide-label">New chart</span>
+    </button>
     <button class="soft project-trigger edit-only" id="project-toggle" popovertarget="projects-panel" aria-label="Projects" title="Projects on this device">
       <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
       <span class="wide-label">Projects</span>
@@ -64,15 +75,11 @@
       <input id="project-title" maxlength="120" type="text" placeholder="Untitled chart" autocomplete="off" spellcheck="false">
       <svg class="icon mini edit-only" aria-hidden="true"><use href="#i-draw"/></svg>
     </label>
-    <div class="history edit-only" role="group" aria-label="History">
-      <button id="undo" class="icon-button" disabled aria-label="Undo" title="Undo (Ctrl/⌘ Z)"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
-      <button id="redo" class="icon-button" disabled aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"><svg class="icon mirror" aria-hidden="true"><use href="#i-undo"/></svg></button>
-    </div>
     <button id="read-mode" class="soft" aria-pressed="false" aria-label="Read mode" title="Follow the chart one row at a time">
       <svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>
       <span class="wide-label edit-only">Read mode</span><span class="reading-only">Done</span>
     </button>
-    <button class="primary" id="export-toggle" popovertarget="export-panel" aria-label="Export" title="Export chart or save an editable copy">
+    <button class="outlined" id="export-toggle" popovertarget="export-panel" aria-label="Export" title="Export chart or save an editable copy">
       <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
       <span class="wide-label">Export</span>
       <svg class="icon mini wide-label" aria-hidden="true"><use href="#i-chevron"/></svg>
@@ -161,13 +168,17 @@
           <button data-tool="select" aria-label="Select" aria-pressed="true" title="Select and move (V)">
             <svg class="icon" aria-hidden="true"><use href="#i-select"/></svg><span>Select</span>
           </button>
-          <button data-tool="draw" aria-label="Draw" aria-pressed="false" title="Draw stitches (B)">
-            <svg class="icon" aria-hidden="true"><use href="#i-draw"/></svg><span>Draw</span>
+          <button data-tool="draw" aria-label="Brush" aria-pressed="false" title="Paint stitches (B)" aria-describedby="brush-hint">
+            <svg class="icon" aria-hidden="true"><use href="#i-brush"/></svg><span>Brush</span>
           </button>
           <button data-tool="pan" aria-label="Pan" aria-pressed="false" title="Pan the chart (H)">
             <svg class="icon" aria-hidden="true"><use href="#i-pan"/></svg><span>Pan</span>
           </button>
         </div>
+        <button id="quick-build" class="tinted edit-only" aria-label="Build rows" aria-haspopup="dialog" title="Fill rows or rounds with stitches">
+          <svg class="icon" aria-hidden="true"><use href="#i-build"/></svg><span>Build</span>
+        </button>
+        <span class="sr-only" id="brush-hint">Drag to paint a trail of stitches.</span>
         <div class="reading-only reader-nav" role="group" aria-label="Step through the chart">
           <button id="read-prev" class="outlined" aria-label="Previous row" title="Previous row (Left arrow)">
             <svg class="icon mirror" aria-hidden="true"><use href="#i-arrow"/></svg>Prev
@@ -196,6 +207,10 @@
         <svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="group" aria-label="Crochet chart. Choose a stitch, then click or tap to draw." aria-describedby="tips"></svg>
       </div>
       <div class="chart-tools">
+        <div class="history edit-only" role="group" aria-label="History">
+          <button id="undo" class="icon-button" disabled aria-label="Undo" title="Undo (Ctrl/⌘ Z)"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
+          <button id="redo" class="icon-button" disabled aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"><svg class="icon mirror" aria-hidden="true"><use href="#i-undo"/></svg></button>
+        </div>
         <div class="edit-only" id="selection-tools" role="group" aria-label="Selected symbols">
           <button id="rotate-left" disabled class="icon-button" aria-label="Rotate left 15 degrees" title="Rotate left 15°"><svg class="icon" aria-hidden="true"><use href="#i-rotate"/></svg></button>
           <button id="rotate-right" disabled class="icon-button" aria-label="Rotate right 15 degrees" title="Rotate right 15°"><svg class="icon mirror" aria-hidden="true"><use href="#i-rotate"/></svg></button>
@@ -274,6 +289,110 @@
     <span class="edit-only" id="selection-status"></span>
     <button id="keyboard-help" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg><span>Shortcuts</span></button>
   </footer>
+
+  <dialog id="start-dialog" class="flow-dialog" aria-labelledby="start-heading">
+    <div class="panel-top">
+      <div>
+        <h2 id="start-heading">New chart</h2>
+        <p>Pick a layout and start with as much or as little as you like.</p>
+      </div>
+      <form method="dialog">
+        <button class="icon-button" aria-label="Close new chart"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </form>
+    </div>
+    <div class="flow-body">
+      <div class="start-kinds" role="group" aria-label="Chart layouts">
+        <button type="button" class="start-kind" data-start-kind="rows" aria-pressed="true">
+          <svg class="icon" aria-hidden="true"><use href="#i-start-rows"/></svg>
+          <span><strong>Rows</strong><small>Work back and forth</small></span>
+        </button>
+        <button type="button" class="start-kind" data-start-kind="rounds" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#i-start-rounds"/></svg>
+          <span><strong>Rounds</strong><small>Work from the center</small></span>
+        </button>
+        <button type="button" class="start-kind" data-start-kind="free" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#i-start-free"/></svg>
+          <span><strong>Freeform</strong><small>Start with a blank chart</small></span>
+        </button>
+        <button type="button" class="start-kind" data-start-kind="granny" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#i-start-granny"/></svg>
+          <span><strong>Granny square</strong><small>Edit an example motif</small></span>
+        </button>
+      </div>
+      <label class="field" for="start-title">Chart name</label>
+      <input id="start-title" type="text" maxlength="120" placeholder="Untitled chart" autocomplete="off" spellcheck="false">
+      <div id="start-options">
+        <div class="start-fields">
+          <label class="field"><span id="start-count-label">Symbols per row</span>
+            <input id="start-count" type="number" min="1" max="120" value="12" inputmode="numeric">
+          </label>
+          <label class="field"><span id="start-rows-label">Rows</span>
+            <input id="start-rows" type="number" min="1" max="100" value="1" inputmode="numeric">
+          </label>
+          <label class="field start-stitch-field">Stitch
+            <select id="start-stitch"></select>
+          </label>
+        </div>
+        <label class="flow-check" id="start-foundation-field">
+          <input id="start-foundation" type="checkbox" checked>
+          <span>Add a foundation chain</span>
+        </label>
+      </div>
+    </div>
+    <div class="flow-footer">
+      <p class="flow-preview" id="start-preview" aria-live="polite"></p>
+      <div class="flow-actions">
+        <form method="dialog"><button class="outlined">Cancel</button></form>
+        <button type="button" class="primary" id="start-confirm"><svg class="icon mini" aria-hidden="true"><use href="#i-plus"/></svg>Create chart</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="build-dialog" class="flow-dialog" aria-labelledby="build-heading">
+    <div class="panel-top">
+      <div>
+        <h2 id="build-heading">Build rows or rounds</h2>
+        <p>Lay out stitches without placing each one by hand.</p>
+      </div>
+      <form method="dialog">
+        <button class="icon-button" aria-label="Close builder"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </form>
+    </div>
+    <div class="flow-body">
+      <div class="flow-switch" role="group" aria-label="How to add stitches">
+        <button type="button" id="build-simple" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg>One stitch type</button>
+        <button type="button" id="build-text" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg>Sequences</button>
+      </div>
+      <div class="build-fields" id="build-simple-fields">
+        <label class="field">Stitch
+          <select id="build-stitch"></select>
+        </label>
+        <label class="field">Quantity
+          <input id="build-count" type="number" value="12" min="1" max="1500" inputmode="numeric">
+        </label>
+      </div>
+      <div id="build-text-fields" hidden>
+        <label class="field">One sequence per row or round
+          <textarea id="build-sequences" rows="4" placeholder="13 ch&#10;12 sc" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        </label>
+        <p class="hint">For a repeat, try [sc, ch] x 4.</p>
+      </div>
+      <label class="field build-target-field">Where to add
+        <select id="build-target">
+          <option value="add">Add new rows or rounds</option>
+          <option value="append">Append to the active row or round</option>
+          <option value="replace">Replace selected symbols</option>
+        </select>
+      </label>
+    </div>
+    <div class="flow-footer">
+      <p class="flow-preview" id="build-preview" aria-live="polite"></p>
+      <div class="flow-actions">
+        <form method="dialog"><button class="outlined">Cancel</button></form>
+        <button type="button" class="primary" id="build-confirm"><svg class="icon mini" aria-hidden="true"><use href="#i-plus"/></svg>Add stitches</button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="shortcut-dialog" aria-labelledby="shortcut-heading">
     <div class="panel-top">

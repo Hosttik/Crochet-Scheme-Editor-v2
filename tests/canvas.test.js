@@ -60,7 +60,8 @@ test('Russian key fits long labels and four-digit totals; text is escaped and gr
   const [width, height] = dimensions(svg);
   assert.ok(svg.includes('<title>Салфетка «Мечта» &amp; &lt;Лён&gt; 🧶</title>'));
   assert.ok(svg.includes('Условные обозначения'));
-  assert.ok(svg.includes('× 1486'));
+  const backLoops = crowded.filter(s => s.type === 'scblo').length;
+  assert.ok(svg.includes('× ' + backLoops));
   // Inspect the actual exported key, not the live UI. The reserved label
   // width accommodates Cyrillic at 13px plus a separate count column.
   const entries = [...svg.matchAll(/<g transform="translate\((\d+) (\d+)\)" font-size="13">.*?<text x="(\d+)" y="5">([^<]+)<\/text><text x="(\d+)" y="5" text-anchor="end">× (\d+)<\/text><\/g>/g)];
@@ -72,9 +73,10 @@ test('Russian key fits long labels and four-digit totals; text is escaped and gr
     assert.ok(+x + +countX <= width - 18 && +y + 14 < height, text);
     if (i) assert.ok(+y - Number(entries[i - 1][2]) >= 25);
   }
-  const family = '👩🏽‍🤝‍👩🏻';
-  p.title = family.repeat(9);
+  const family = '👩🏽‍💻';
+  p.title = family.repeat(16);
   const lines = [...renderSvgMarkup(p, {legend: false}).matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map(m => m[1]);
+  assert.ok(lines.length > 1);
   assert.equal(lines.join(''), p.title);
   if (typeof Intl.Segmenter === 'function') for (const line of lines) assert.equal(line.replaceAll(family, ''), '');
 });
