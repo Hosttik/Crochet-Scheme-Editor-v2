@@ -295,6 +295,37 @@ button:enabled:active { filter: brightness(.92); }
 }
 #export-panel small { display: block; margin-top: 3px; font-weight: 400; font-size: 12px; color: var(--muted); }
 #export-panel hr { margin: 4px; }
+#grid-panel {
+  width: 300px;
+  padding: 5px 12px 12px;
+  top: clamp(8px, var(--grid-y, 120px), 100dvh - 200px);
+  left: clamp(12px, var(--grid-x, 50vw) - 150px, 100vw - 312px);
+  max-height: calc(100dvh - 16px);
+}
+.grid-visibility {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding-inline: 3px;
+  margin-bottom: 5px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+#grid { width: 19px; height: 19px; margin: 0; cursor: pointer; }
+#grid:focus-visible { outline: none; } /* The entire checkbox label draws the ring. */
+.grid-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.grid-modes button {
+  flex-direction: column;
+  padding: 7px 2px;
+  min-height: 68px;
+  color: var(--muted);
+  border-color: var(--line);
+  background: var(--surface);
+}
+.grid-modes button[aria-pressed="true"] { color: var(--accent-ink); background: var(--tint); border-color: currentColor; }
+.grid-modes .icon { width: 25px; height: 25px; }
+#grid-hint { margin: 10px 3px 0; }
 
 /* Tools and reference */
 .studio {
@@ -434,6 +465,17 @@ details[open] summary .icon { transform: rotate(180deg); }
 }
 .tool-group button[aria-pressed="true"] .icon { color: var(--accent-ink); }
 .view-options { gap: 4px; }
+#grid-toggle {
+  min-width: 44px;
+  border-radius: 8px;
+  padding-inline: 8px;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#grid-toggle:not([data-grid-mode="off"]) { color: var(--accent-ink); background: var(--tint); }
+#grid-toggle:hover { border-color: var(--border); }
+#grid-toggle .mini { width: 13px; stroke-width: 2.5; }
 .view-options label, .highlight-toggle {
   position: relative;
   display: inline-flex;
@@ -642,6 +684,7 @@ noscript { position: fixed; inset: 20% 5% auto; padding: 24px; box-shadow: var(-
 @container (max-width: 708px) {
   .view-options label, .tool-group button { padding: 0 8px; }
   .view-options span { display: none; }
+  #grid-toggle { padding-inline: 4px; gap: 1px; }
   .stage-top, .chart-tools { padding-inline: 8px; }
 }
 @container (max-width: 435px) {
@@ -1020,6 +1063,9 @@ noscript { position: fixed; inset: 20% 5% auto; padding: 24px; box-shadow: var(-
   .stage-top .tool-group button, .stage-top .view-options label { min-width: clamp(35px, 10cqw, var(--button)); }
   #quick-build { padding-inline: 7px; gap: 4px; }
   #quick-build .icon { width: 15px; }
+}
+@container (max-width: 353px) {
+  #quick-build { font-size: 12px; padding-inline: 5px; }
 }
 @media (max-width: 480px) {
   .start-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

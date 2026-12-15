@@ -8,9 +8,9 @@
   <meta name="description" content="Draw crochet charts with stitch symbols, repeat a motif, follow a row at a time and export your pattern. Your projects stay in this browser.">
   <title>Loopwork · Crochet Scheme Editor</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2042%2042%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2211%22%20fill%3D%22%230874EA%22%2F%3E%3Cg%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%222.1%22%20stroke-linecap%3D%22round%22%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2222.5%22%20r%3D%2211.5%22%2F%3E%3Cpath%20d%3D%22M7%2018Q14%2017%2023%2012%20M7%2023Q16%2021%2026%2015M8%2027Q19%2025%2028%2018M15%2033Q20%2025%2029%2022%20M20%2034Q25%2027%2029%2027M25%2013%2032%206Q36%205%2035%2010M23%2033Q29%2036%2035%2033%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
-  <meta name="application-version" content="0.6.0">
-  <link rel="stylesheet" href="./style.css?v=0.6.0">
-  <script type="module" src="./src/app.js?v=0.6.0"></script>
+  <meta name="application-version" content="0.7.0">
+  <link rel="stylesheet" href="./style.css?v=0.7.0">
+  <script type="module" src="./src/app.js?v=0.7.0"></script>
 </head>
 <body>
   <svg class="icon-sheet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -38,6 +38,8 @@
     <symbol id="i-arrange" viewBox="0 0 24 24"><path d="M5 7v10M12 7v10m7-10v10M3 4h18M3 20h18"/></symbol>
     <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6"/></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18m6-18v18"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><path stroke-width="3" d="M5 5h.1M12 5h.1M19 5h.1M5 12h.1M12 12h.1M19 12h.1M5 19h.1M12 19h.1M19 19h.1"/></symbol>
+    <symbol id="i-radial" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="5"/><path stroke-width="1.15" d="M2 12h20M12 2v20M3.34 7l17.32 10M3.34 17L20.66 7M7 3.34l10 17.32M7 20.66L17 3.34"/></symbol>
     <symbol id="i-guides" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></symbol>
     <symbol id="i-snap" viewBox="0 0 24 24"><path d="M4 4h5v10a3 3 0 0 0 6 0V4h5v10a8 8 0 0 1-16 0ZM4 8h5m6 0h5"/></symbol>
     <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6Zm11-3h1"/></symbol>
@@ -159,6 +161,22 @@
     </button>
   </section>
 
+  <section popover id="grid-panel" role="dialog" aria-label="Grid style" aria-describedby="grid-hint">
+    <label class="grid-visibility">Show grid<input id="grid" type="checkbox" checked autofocus></label>
+    <div class="grid-modes" role="group" aria-label="Grid style">
+      <button id="grid-dots" data-grid-mode="dots" aria-pressed="true" popovertarget="grid-panel" popovertargetaction="hide">
+        <svg class="icon" aria-hidden="true"><use href="#i-dots"/></svg>Dots
+      </button>
+      <button id="grid-square" data-grid-mode="square" aria-pressed="false" popovertarget="grid-panel" popovertargetaction="hide">
+        <svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg>Squares
+      </button>
+      <button id="grid-radial" data-grid-mode="radial" aria-pressed="false" popovertarget="grid-panel" popovertargetaction="hide" title="12 sectors around the magic ring or chart origin">
+        <svg class="icon" aria-hidden="true"><use href="#i-radial"/></svg>Radial
+      </button>
+    </div>
+    <p class="hint" id="grid-hint">Background only. Snap is separate: 10 units horizontally and vertically.</p>
+  </section>
+
   <main class="studio">
     <aside class="library" aria-label="Stitch library">
       <section class="palette-panel edit-only" aria-labelledby="library-title">
@@ -215,16 +233,16 @@
           </button>
         </div>
         <div class="view-options" role="group" aria-label="View options">
-          <label title="Show grid">
-            <input id="grid" type="checkbox" checked aria-label="Show grid">
-            <svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Grid</span>
-          </label>
+          <button id="grid-toggle" popovertarget="grid-panel" aria-haspopup="dialog" aria-label="Grid style" title="Grid style">
+            <svg class="icon" aria-hidden="true"><use href="#i-dots"/></svg><span>Grid</span>
+            <svg class="icon mini" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </button>
           <label title="Show guides">
             <input id="guides" type="checkbox" checked aria-label="Show guides">
             <svg class="icon" aria-hidden="true"><use href="#i-guides"/></svg><span>Guides</span>
           </label>
-          <label class="edit-only" title="Snap to grid">
-            <input id="snap" type="checkbox" checked aria-label="Snap to grid">
+          <label class="edit-only" title="Snap to a 10-unit square grid">
+            <input id="snap" type="checkbox" checked aria-label="Snap to a 10-unit square grid">
             <svg class="icon" aria-hidden="true"><use href="#i-snap"/></svg><span>Snap</span>
           </label>
         </div>

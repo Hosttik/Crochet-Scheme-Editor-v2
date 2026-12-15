@@ -1,8 +1,9 @@
-import { PALETTE } from './model.js?v=0.6.0';
+import { PALETTE } from './model.js?v=0.7.0';
 
 const NS = 'http://www.w3.org/2000/svg';
 const INK = '#263e4d';
 const STEP = 30;
+const MAX_RINGS = 96;
 const layers = new WeakMap();
 let sequence = 0;
 
@@ -69,16 +70,25 @@ function mount(svg) {
     .${prefix}marks [data-stitch-id][data-selected] rect { fill: #296ba51c; stroke: #296ba5; stroke-width: 1.6; }
   `;
   const pattern = add(defs, 'pattern', {
-    id: prefix + 'dots', patternUnits: 'userSpaceOnUse', x: -15, y: -15, width: STEP, height: STEP,
+    id: prefix + 'dots', patternUnits: 'userSpaceOnUse',
   });
   const dots = add(pattern, 'g', { fill: '#e5e0d7' });
   for (let x = 5; x < STEP; x += 10) for (let y = 5; y < STEP; y += 10) {
     if (x !== 15 || y !== 15) add(dots, 'circle', {cx: x, cy: y, r: 0.62});
   }
-  add(pattern, 'circle', {cx: 15, cy: 15, r: 1.15, fill: '#d8d4cb'});
+  const majorDot = add(pattern, 'circle', {fill: '#d8d4cb'});
+  // A central cross tiles without clipping half-strokes on the tile edges.
+  // Its intersections coincide with the old dots and the Cartesian snap lattice.
+  const square = add(defs, 'pattern', {
+    id: prefix + 'square', patternUnits: 'userSpaceOnUse', fill: 'none',
+  });
+  const fine = add(square, 'path', {stroke: '#edf0f5', d: 'M0 5H30 M0 25H30 M5 0V30 M25 0V30'});
+  const major = add(square, 'path', {stroke: '#dce3ed'});
   const inert = {'pointer-events': 'none', 'aria-hidden': 'true'};
   const ref = add(svg, 'image', {...inert, display: 'none', preserveAspectRatio: 'xMidYMid meet'});
   const grid = add(svg, 'rect', {...inert, fill: `url(#${prefix}dots)`});
+  const radial = add(svg, 'path', {...inert, 'data-grid': 'radial', fill: 'none', stroke: '#dce3ed',
+    'vector-effect': 'non-scaling-stroke'});
   const guides = add(svg, 'path', {...inert, fill: 'none', stroke: '#adc5ba',
     'stroke-dasharray': '4 6', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke'});
   const active = add(svg, 'path', {...inert, fill: '#d9f1e7', 'fill-opacity': .6});
@@ -86,14 +96,15 @@ function mount(svg) {
   const box = add(svg, 'rect', {...inert, fill: '#296ba5', 'fill-opacity': .08, stroke: '#296ba5',
     'stroke-width': 1.4, 'stroke-dasharray': '5 3', 'vector-effect': 'non-scaling-stroke'});
   const pointer = add(svg, 'use', {...inert, opacity: .58});
-  const cache = {prefix, ref, grid, dots, guides, active, stitches, box, pointer, items: new Map(), frame: 0};
+  const cache = {prefix, ref, grid, pattern, dots, majorDot, square, major, fine, radial,
+    guides, active, stitches, box, pointer, items: new Map(), frame: 0};
   layers.set(svg, cache);
   return cache;
 }
 
 // Radial helpers are only drawing aids, not inferred stitches. Limit the number
 // of rings to the visible scale, even for projects containing hundreds of rows.
-function guidesPath(rounds, extent) {
+function guidesPath(rounds, extent, step = STEP, first = step) {
   if (!rounds) return `M${-extent} 0 H${extent} M0 ${-extent} V${extent}`;
   let d = '';
   for (let i = 0; i < 6; i++) {
@@ -101,10 +112,51 @@ function guidesPath(rounds, extent) {
     const y = Math.sin(i * Math.PI / 6) * extent;
     d += `M${-x} ${-y} L${x} ${y}`;
   }
-  for (let r = STEP; r <= extent; r += STEP) {
+  for (let i = 0; i < MAX_RINGS; i++) {
+    const r = first + i * step;
+    if (r > extent) break;
     d += `M${r} 0 A${r} ${r} 0 1 1 ${-r} 0 A${r} ${r} 0 1 1 ${r} 0`;
   }
   return d;
+}
+
+// Grid modes are independent of project layout, snap and the dashed guides.
+// xMidYMid meet exposes extra world space on tall phones and wide displays.
+function drawGrid(svg, cache, state, {x, y, w, h, cx, cy}) {
+  const mode = state.gridMode ?? (state.grid ? 'dots' : 'off');
+  const cartesian = mode === 'dots' || mode === 'square';
+  const width = svg.clientWidth || 900, height = svg.clientHeight || 650;
+  attrs(cache.grid, {display: cartesian ? 'inline' : 'none'});
+  attrs(cache.radial, {display: mode === 'radial' ? 'inline' : 'none'});
+  if (!cartesian && mode !== 'radial') return;
+  const scale = Math.min(width / w, height / h);
+  const a = width / (2 * scale), b = height / (2 * scale);
+  // Hide intermediate lines at low zoom, always keeping the same world origin.
+  const minimum = Math.max(9 / scale, 2 * Math.hypot(a, b) / MAX_RINGS);
+  const step = STEP * 2 ** Math.max(0, Math.ceil(Math.log2(minimum / STEP)));
+  if (mode === 'radial') {
+    // Skip every circle closer than the nearest visible point. Cost depends
+    // on the viewport, never the number of rows or distance panned.
+    const dx = Math.abs(x - cx), dy = Math.abs(y - cy);
+    const near = Math.hypot(Math.max(0, dx - a), Math.max(0, dy - b));
+    const first = Math.max(1, Math.ceil(near / step)) * step;
+    const far = Math.hypot(dx + a, dy + b);
+    attrs(cache.radial, {transform: transform(cx, cy), d: guidesPath(true, far, step, first)});
+    return;
+  }
+  attrs(cache.grid, {'data-grid': mode, fill: `url(#${cache.prefix}${mode})`,
+    x: x - a - step, y: y - b - step, width: 2 * (a + step), height: 2 * (b + step)});
+  const m = step / 2;
+  const tile = {x: -m, y: -m, width: step, height: step};
+  if (mode === 'dots') {
+    attrs(cache.pattern, tile);
+    attrs(cache.majorDot, {cx: m, cy: m, r: Math.max(1.15, .9 / scale)});
+    attrs(cache.dots, {display: step === STEP && state.zoom >= 1.8 ? 'inline' : 'none'});
+  } else {
+    attrs(cache.square, {...tile, 'stroke-width': 1 / scale});
+    attrs(cache.major, {d: `M0 ${m}H${step} M${m} 0V${step}`});
+    attrs(cache.fine, {display: step === STEP && scale >= 1.8 ? 'inline' : 'none'});
+  }
 }
 
 function reference(cache, ref) {
@@ -176,11 +228,8 @@ export function renderCanvas(svg, project, state = {}) {
   const w = 900 / zoom, h = 650 / zoom;
   const cx = finite(state.center?.x), cy = finite(state.center?.y);
   const rounds = project.mode === 'rounds';
+  drawGrid(svg, cache, state, {x, y, w, h, cx, cy});
   attrs(svg, {viewBox: `${x - w / 2} ${y - h / 2} ${w} ${h}`});
-  // Extend the grid through the side margins left by xMidYMid meet on narrow screens.
-  attrs(cache.grid, {display: state.grid ? 'inline' : 'none', x: x - 3 * w, y: y - 3 * h,
-    width: 6 * w, height: 6 * h});
-  attrs(cache.dots, {display: zoom >= 1.8 ? 'inline' : 'none'});
   const extent = Math.max(6, Math.min(32, project.rows.length + 2)) * STEP;
   attrs(cache.guides, {display: state.guides ? 'inline' : 'none', opacity: rounds ? .55 : .8,
     transform: transform(rounds ? cx : 0, rounds ? cy : 0)});

@@ -8,6 +8,10 @@ Loopwork is a browser editor for **crochet symbol charts**, not a colour-per-cel
 
 The editor follows the system’s light or dark appearance. The canvas remains white in both, so a chart’s saved yarn colours and exports are not reinterpreted. See [design and checks](docs/appearance-0.4.md).
 
+## Choose a grid
+
+Open **Grid** for **Dots**, **Square cells**, or **Radial grid**. Use **Show grid** to hide it without forgetting the selected style. The setting is local to this browser and does not change chart layout, snapping, the saved project, undo history, or any export. [About grids and guides](docs/grids-0.7.md).
+
 ## Mirror a motif
 
 In **Select**, drag a frame from an empty spot around the motif; on a phone, drag with one finger. For a full row or round, choose **Whole row / Whole round**. Once two or more symbols are selected, choose **Mirror group**. It reflects the group left to right in place. **Flip symbol / Symbols only** changes the glyphs in their current positions. One Undo reverses either action. The visual mirror keeps colours, row membership and the author’s working order, and does not change a front-post stitch into a back-post stitch. [Selection tools and next improvements](docs/selection-tools-0.6.md).
@@ -51,7 +55,7 @@ npm test
 
 Browser smoke tests require Node 22+, Chromium and the Playwright package (for example `npm install --no-save playwright`). Run `node tests/smoke.playwright.mjs` (set `CHROMIUM` if Chromium is not at `/usr/bin/chromium`). The test serves under the actual project subpath rather than just `/`.
 
-The touch regression uses the same browser dependency: `CHROMIUM=/path/to/chromium node tests/touch.playwright.cjs`. The capacity and JSON portability regression is `CHROMIUM=/path/to/chromium node tests/limits.playwright.cjs`. The focused workflows run with the same `CHROMIUM` setting: `node tests/brush-color.playwright.cjs`, `node tests/drafts.playwright.cjs`, and `node tests/mirror.playwright.cjs`.
+The touch regression uses the same browser dependency: `CHROMIUM=/path/to/chromium node tests/touch.playwright.cjs`. The capacity and JSON portability regression is `CHROMIUM=/path/to/chromium node tests/limits.playwright.cjs`. The focused workflows run with the same `CHROMIUM` setting: `node tests/brush-color.playwright.cjs`, `node tests/drafts.playwright.cjs`, `node tests/mirror.playwright.cjs`, and `node tests/grid.playwright.cjs`.
 
 GitHub Pages publishes directly from `main / (root)`. Asset and module references are relative. No old editor code or browser credentials are included.
 

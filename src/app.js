@@ -1,11 +1,11 @@
-import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.6.0';
-import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.6.0';
-import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.6.0';
-import {ringCentre,repeated,appendPositions,arcSpan,spreadRing,safePaste,mirrorHorizontal,guardRepeat,guardRoundLayout} from './editor-ops.js?v=0.6.0';
-import {getLocale,initLocale,t} from './i18n.js?v=0.6.0';
-import {createQuickProject,parseRowLines,previewCounts} from './quickstart.js?v=0.6.0';
-import {makeLineBar} from './line-bar.js?v=0.6.0';
-import {nextRowName,copyFlatPositions,emptyRowY} from './row-edit.js?v=0.6.0';
+import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.7.0';
+import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.7.0';
+import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.7.0';
+import {ringCentre,repeated,appendPositions,arcSpan,spreadRing,safePaste,mirrorHorizontal,guardRepeat,guardRoundLayout} from './editor-ops.js?v=0.7.0';
+import {getLocale,initLocale,t} from './i18n.js?v=0.7.0';
+import {createQuickProject,parseRowLines,previewCounts} from './quickstart.js?v=0.7.0';
+import {makeLineBar} from './line-bar.js?v=0.7.0';
+import {nextRowName,copyFlatPositions,emptyRowY} from './row-edit.js?v=0.7.0';
 initLocale();
 
 const $ = id => document.getElementById(id);
@@ -74,10 +74,43 @@ function firstRow(item) {
 }
 let project=pitem.project, activeRowId=firstRow(pitem), selected=new Set();
 let tool='select', type=defaultType, color=DEFAULT_COLOR;
-let grid=checkbox('grid',true), guides=checkbox('guides',true), snap=true;
+// View preferences only: never put a grid choice in a project or its undo history.
+const GRID_KEY='hosttik.crochet-v2.grid.v1';
+const gridModes=[...document.querySelectorAll('#grid-panel [data-grid-mode]')];
+const gridPanelOpen=()=>CSS.supports('selector(:popover-open)')&&$('grid-panel').matches(':popover-open');
+let grid=true, gridStyle='dots', guides=checkbox('guides',true), snap=true;
+try {
+  const saved=JSON.parse(localStorage.getItem(GRID_KEY));
+  if(typeof saved?.visible==='boolean' && gridModes.some(b=>b.dataset.gridMode===saved.mode)){
+    grid=saved.visible;
+    gridStyle=saved.mode;
+  }
+} catch { /* Optional display preference. Keep the default dotted grid. */ }
+function syncGridControls(){
+  const trigger=$('grid-toggle');
+  $('grid').checked=grid;
+  trigger.dataset.gridMode=grid?gridStyle:'off';
+  for(const choice of gridModes){
+    const active=choice.dataset.gridMode===gridStyle;
+    choice.setAttribute('aria-pressed',String(active));
+    if(active){
+      trigger.querySelector('use').setAttribute('href',choice.querySelector('use').getAttribute('href'));
+      trigger.title=grid?t('Grid')+': '+choice.textContent.trim():t('Grid hidden');
+      trigger.setAttribute('aria-label',trigger.title);
+    }
+  }
+}
+function setGrid(visible,mode=gridStyle){
+  grid=visible;
+  gridStyle=mode;
+  syncGridControls();
+  requestCanvas();
+  try { localStorage.setItem(GRID_KEY,JSON.stringify({mode,visible})); }
+  catch { /* Keep the choice in this tab if storage is unavailable. */ }
+}
 let zoom=1, autoFit=true, pan={x:0,y:0}, history=[], future=[], clip=null, gesture=null, pendingFrame=0;
 let readMode=false, staleSave=false, textDraft=null, textTimer=0;
-const canvasState=()=>({activeRowId,selectedIds:[...selected],grid,guides,zoom,pan,tool,readMode,center:ringCentre(project),highlightRow:checkbox('row-highlight',true),
+const canvasState=()=>({activeRowId,selectedIds:[...selected],grid,gridMode:grid?gridStyle:'off',guides,zoom,pan,tool,readMode,center:ringCentre(project),highlightRow:checkbox('row-highlight',true),
   preview:gesture?.kind==='drag'&&gesture.moved?{ids:[...selected],dx:gesture.dx,dy:gesture.dy}:null,
   box:gesture?.kind==='box'&&gesture.moved?{x:Math.min(gesture.p.x,gesture.q.x),y:Math.min(gesture.p.y,gesture.q.y),width:Math.abs(gesture.p.x-gesture.q.x),height:Math.abs(gesture.p.y-gesture.q.y)}:null});
 const row=()=>project.rows.find(x=>x.id===activeRowId)??project.rows[0];
@@ -506,6 +539,8 @@ document.addEventListener('pointerdown',e=>{
   }
 },true);
 function pointerDown(e){
+  // A tap on paper to dismiss the grid picker must not draw, drag or deselect.
+  if(gridPanelOpen())return;
   if(e.pointerType==='touch'&&!e.isPrimary)return;
   if(gesture)return;
   if(e.button!==0&&e.button!==1)return;
@@ -578,6 +613,11 @@ function key(e) {
   const physical=/^\p{Script=Cyrillic}$/u.test(e.key)&&/^Key([A-Z])$/.exec(e.code);
   const el=e.target,k=(physical?physical[1]:e.key).toLowerCase(), mod=e.ctrlKey||e.metaKey;
   if(mod&&k==='s'){e.preventDefault();flushText();try{downloadJson(project);}catch(ex){showError(ex);}return;}
+  // Don't edit a selection or let native Undo reclaim a row draft behind the popover.
+  if(gridPanelOpen()){
+    if(mod&&(k==='z'||k==='y'))e.preventDefault();
+    return;
+  }
   if(k==='escape'&&!el?.closest?.('dialog,[role="dialog"]')){
     // Native menus handle their own Escape. Closing a menu is not cancelling
     // the row draft underneath it.
@@ -669,7 +709,17 @@ on('row-insert','keydown',e=>{if(e.key==='Enter'){e.preventDefault();insertSeque
 on('color','change',e=>chooseColor(e.target.value));
 button('undo',()=>{if(!readMode)undo();});button('redo',()=>{if(!readMode)redo();});
 button('zoom-in',()=>chartZoom(1.25));button('zoom-out',()=>chartZoom(.8));button('fit',fit);
-on('grid','change',e=>{grid=e.target.checked;requestCanvas();});on('guides','change',e=>{guides=e.target.checked;requestCanvas();});
+on('grid-panel','beforetoggle',e=>{
+  if(e.newState!=='open')return;
+  const {left,width,bottom}=$('grid-toggle').getBoundingClientRect();
+  e.currentTarget.style.setProperty('--grid-x',(left+width/2)+'px');
+  e.currentTarget.style.setProperty('--grid-y',(bottom+6)+'px');
+});
+on('grid','change',e=>setGrid(e.target.checked));
+for(const choice of gridModes)choice.addEventListener('click',()=>setGrid(true,choice.dataset.gridMode));
+document.addEventListener('loopwork:locale',syncGridControls);
+syncGridControls();
+on('guides','change',e=>{guides=e.target.checked;requestCanvas();});
 on('snap','change',e=>{snap=e.target.checked;});
 on('row-highlight','change',requestCanvas);
 button('select-row',selectActiveRow);

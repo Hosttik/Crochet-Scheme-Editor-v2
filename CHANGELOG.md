@@ -1,5 +1,10 @@
 # Changes
 
+## 0.7.0
+
+- Switch the canvas background between dots, square cells, and a radial grid, or hide the grid. The view preference stays in the browser, independent of the chart.
+- Radial grids use the magic-ring centre when there is one. Grid choice does not rewrite stitches, change snapping, or enter any export.
+
 ## 0.6.0
 
 - Mirror a whole selection left to right around its own centre without rewriting the chart’s working order. Individual symbol flipping remains separate.

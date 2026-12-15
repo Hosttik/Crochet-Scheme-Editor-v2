@@ -1,6 +1,6 @@
-import {PALETTE,makeStitch,summarizeRow,parseSequence} from './model.js?v=0.6.0';
-import {editRow,rowPlan,groupTypes,groupFormula,nextRowName} from './row-edit.js?v=0.6.0';
-import {getLocale,t} from './i18n.js?v=0.6.0';
+import {PALETTE,makeStitch,summarizeRow,parseSequence} from './model.js?v=0.7.0';
+import {editRow,rowPlan,groupTypes,groupFormula,nextRowName} from './row-edit.js?v=0.7.0';
+import {getLocale,t} from './i18n.js?v=0.7.0';
 
 const byId = id => document.getElementById(id);
 const notations = new Map(PALETTE.map(p=>[p.id,p]));
