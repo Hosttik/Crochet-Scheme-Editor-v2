@@ -1,5 +1,11 @@
 # Changes
 
+## 0.6.0
+
+- Mirror a whole selection left to right around its own centre without rewriting the chart’s working order. Individual symbol flipping remains separate.
+- Select the active row or round with one tap; show labelled selection controls where they are reachable on short phone screens.
+- Warn before a mirror would stack a new symbol directly over an unselected mark; reflection is one Undo step.
+
 ## 0.5.0
 
 - Changing the brush colour no longer recolours earlier marks. Selection mode keeps in-place recolouring.

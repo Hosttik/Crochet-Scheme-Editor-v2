@@ -26,6 +26,37 @@ function positions(stitches, gap=15) {
   return {add,occupied};
 }
 
+/** Reflect the selected centres about their own vertical midline, never the
+ * page origin or individual rows. Keep IDs and working order untouched. */
+export function mirrorHorizontal(stitches, project) {
+  if (!stitches.length) return [];
+  const xs=stitches.map(s=>s.x);
+  const left=Math.min(...xs), right=Math.max(...xs);
+  // Avoid floating point drift when mirroring twice. Keep finer imported
+  // coordinates instead of rounding them to the editor's placement grid.
+  const tidy=n=>Math.round(n*1e9)/1e9;
+  const roundX=xs.every(x=>tidy(x)===x);
+  const result=stitches.map(s=>{
+    const x=s.x===left ? right : s.x===right ? left : left+right-s.x;
+    // SVG uses translate · rotate · local flip. Reflecting in page space
+    // reverses the turn too. Post hooks encode stitch type, not handedness.
+    const angle=normalizedAngle(-s.rotation);
+    return {...s, x:roundX ? tidy(x) : x,
+      rotation:tidy(s.rotation)===s.rotation ? tidy(angle)%360 : angle,
+      flip:s.type==='fpdc'||s.type==='bpdc' ? false : !s.flip};
+  });
+  if (project && left!==right) {
+    const selected=new Set(stitches.map(s=>s.id));
+    const others=project.rows.flatMap(r=>r.stitches.filter(s=>!selected.has(s.id)));
+    // Unlike a paste, a mirror may preserve deliberately tight spacing or
+    // stacked marks. Reject only a newly covered centre, up to float error.
+    const fixed=positions(others,1e-8), original=positions(stitches,1e-8);
+    if(result.some(s=>fixed.occupied(s.x,s.y)&&!original.occupied(s.x,s.y)))
+      throw new Error('Mirroring would cover another symbol. Move it or include it in the selection.');
+  }
+  return result;
+}
+
 /** Translate the entire clipboard as a unit. Never shift the clipboard itself,
  * consume IDs on failed attempts, or place a paste over a different row. */
 export function safePaste(source,project,newId,offset=20) {

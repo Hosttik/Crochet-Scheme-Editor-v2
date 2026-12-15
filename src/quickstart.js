@@ -1,6 +1,6 @@
 import {
   LIMITS, PALETTE, newProject, template, layoutRow, makeStitch, parseSequence, summarizeRow, validateProject
-} from './model.js?v=0.5.0';
+} from './model.js?v=0.6.0';
 
 const TYPES = new Map(PALETTE.map(s => [s.id, s]));
 const MAX_TEXT = 64_000;

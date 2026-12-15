@@ -1,11 +1,11 @@
-import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.5.0';
-import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.5.0';
-import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.5.0';
-import {ringCentre,repeated,appendPositions,arcSpan,spreadRing,safePaste,guardRepeat,guardRoundLayout} from './editor-ops.js?v=0.5.0';
-import {getLocale,initLocale,t} from './i18n.js?v=0.5.0';
-import {createQuickProject,parseRowLines,previewCounts} from './quickstart.js?v=0.5.0';
-import {makeLineBar} from './line-bar.js?v=0.5.0';
-import {nextRowName,copyFlatPositions,emptyRowY} from './row-edit.js?v=0.5.0';
+import {PALETTE, newProject, validateProject, template, summarizeRow, layoutRow, uid, clone, makeStitch, parseSequence} from './model.js?v=0.6.0';
+import {glyph, renderCanvas, screenPoint, renderSvgMarkup} from './canvas.js?v=0.6.0';
+import {createLibrary, parseProject, downloadJson, downloadSvg, downloadPng} from './io.js?v=0.6.0';
+import {ringCentre,repeated,appendPositions,arcSpan,spreadRing,safePaste,mirrorHorizontal,guardRepeat,guardRoundLayout} from './editor-ops.js?v=0.6.0';
+import {getLocale,initLocale,t} from './i18n.js?v=0.6.0';
+import {createQuickProject,parseRowLines,previewCounts} from './quickstart.js?v=0.6.0';
+import {makeLineBar} from './line-bar.js?v=0.6.0';
+import {nextRowName,copyFlatPositions,emptyRowY} from './row-edit.js?v=0.6.0';
 initLocale();
 
 const $ = id => document.getElementById(id);
@@ -169,6 +169,13 @@ function refreshSelection(){
   const picked=current();
   if($('selection-status'))$('selection-status').textContent=picked.length?t('{count} selected',{count:picked.length}):t('No selection');
   for(const id of ['rotate-left','rotate-right','delete-selection','duplicate-selection','clear-selection'])setButton(id,!!picked.length&&!readMode);
+  $('selection-hint').textContent=t(tool==='select'?'Drag from an empty space to select a group.':
+    tool==='draw'?'Drag to paint a trail of stitches.':'Drag to move around the chart.');
+  setButton('select-row',!readMode&&row().stitches.length>0);
+  $('select-row').textContent=t(project.mode==='rounds'?'Whole round':'Whole row');
+  setButton('mirror-group',!readMode&&picked.length>1);
+  $('flip').textContent=t(picked.length>1?'Symbols only':'Flip symbol');
+  $('flip').setAttribute('aria-label',t(picked.length>1?'Symbols only: flip each in place':'Flip symbol in place'));
   setButton('flip',!readMode&&picked.some(s=>!['fpdc','bpdc'].includes(s.type)));
   const swatch=$('color');
   if(swatch){
@@ -392,6 +399,23 @@ function editSelected(label,changer){
   if(!selected.size||readMode)return;
   apply(label,p=>{for(const r of p.rows)for(const s of r.stitches)if(selected.has(s.id))changer(s,r);});
 }
+function selectActiveRow(){
+  if(readMode||!row().stitches.length)return;
+  selected=new Set(row().stitches.map(s=>s.id));
+  setTool('select');
+}
+function mirrorGroup(){
+  if(readMode||selected.size<2)return;
+  apply('Mirrored group. Written order unchanged.',p=>{
+    const picked=current(), result=mirrorHorizontal(picked,p);
+    if(result.every((s,i)=>s.x===picked[i].x&&s.rotation===picked[i].rotation&&s.flip===picked[i].flip)){
+      message('The mirrored group is identical.');return false;
+    }
+    // A visual transform never rewrites the row sequence or direction.
+    const reflected=new Map(result.map(s=>[s.id,s]));
+    for(const r of p.rows)r.stitches=r.stitches.map(s=>reflected.get(s.id)??s);
+  });
+}
 function deleteSelected(){
   if(!selected.size||readMode)return;
   apply('Removed selected symbols',p=>{for(const r of p.rows)r.stitches=r.stitches.filter(s=>!selected.has(s.id));return {selection:[]};});
@@ -567,7 +591,7 @@ function key(e) {
   else if(mod&&k==='y'){e.preventDefault();if(!readMode)redo();}
   else if(mod&&k==='c'){if(selected.size){e.preventDefault();copySelected();}}
   else if(mod&&k==='v'){if(clip){e.preventDefault();pasteSelected();}}
-  else if(mod&&k==='a'&&document.activeElement===svg){e.preventDefault();selected=new Set(row().stitches.map(s=>s.id));sync();}
+  else if(mod&&k==='a'&&document.activeElement===svg){e.preventDefault();selectActiveRow();}
   else if((k==='delete'||k==='backspace')&&selected.size&&!readMode){e.preventDefault();deleteSelected();}
   else if(k==='escape'){selected.clear();setTool('select');sync();}
   else if(!mod&&k==='v')setTool('select');
@@ -648,6 +672,8 @@ button('zoom-in',()=>chartZoom(1.25));button('zoom-out',()=>chartZoom(.8));butto
 on('grid','change',e=>{grid=e.target.checked;requestCanvas();});on('guides','change',e=>{guides=e.target.checked;requestCanvas();});
 on('snap','change',e=>{snap=e.target.checked;});
 on('row-highlight','change',requestCanvas);
+button('select-row',selectActiveRow);
+button('mirror-group',mirrorGroup);
 button('rotate-left',()=>editSelected('Rotated symbols',s=>{s.rotation=rotation(s.rotation-15);}));
 button('rotate-right',()=>editSelected('Rotated symbols',s=>{s.rotation=rotation(s.rotation+15);}));
 button('flip',()=>editSelected('Mirrored symbols',s=>{if(!['fpdc','bpdc'].includes(s.type))s.flip=!s.flip;}));

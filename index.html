@@ -8,9 +8,9 @@
   <meta name="description" content="Draw crochet charts with stitch symbols, repeat a motif, follow a row at a time and export your pattern. Your projects stay in this browser.">
   <title>Loopwork · Crochet Scheme Editor</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2042%2042%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2211%22%20fill%3D%22%230874EA%22%2F%3E%3Cg%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%222.1%22%20stroke-linecap%3D%22round%22%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2222.5%22%20r%3D%2211.5%22%2F%3E%3Cpath%20d%3D%22M7%2018Q14%2017%2023%2012%20M7%2023Q16%2021%2026%2015M8%2027Q19%2025%2028%2018M15%2033Q20%2025%2029%2022%20M20%2034Q25%2027%2029%2027M25%2013%2032%206Q36%205%2035%2010M23%2033Q29%2036%2035%2033%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
-  <meta name="application-version" content="0.5.0">
-  <link rel="stylesheet" href="./style.css?v=0.5.0">
-  <script type="module" src="./src/app.js?v=0.5.0"></script>
+  <meta name="application-version" content="0.6.0">
+  <link rel="stylesheet" href="./style.css?v=0.6.0">
+  <script type="module" src="./src/app.js?v=0.6.0"></script>
 </head>
 <body>
   <svg class="icon-sheet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -264,10 +264,15 @@
           <button id="undo" class="icon-button" disabled aria-label="Undo" title="Undo (Ctrl/⌘ Z)"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
           <button id="redo" class="icon-button" disabled aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"><svg class="icon mirror" aria-hidden="true"><use href="#i-undo"/></svg></button>
         </div>
+        <button id="select-row" class="edit-only outlined" disabled title="Select the active row or round (Ctrl/⌘ A on the chart)">Whole row</button>
         <div class="edit-only" id="selection-tools" role="group" aria-label="Selected symbols">
+          <span id="selection-hint"></span>
+          <button id="mirror-group" class="tinted" disabled aria-label="Mirror group horizontally" title="Mirror the whole selection left to right. Written instructions stay in the same order.">
+            <svg class="icon" aria-hidden="true"><use href="#i-flip"/></svg><span>Mirror group</span>
+          </button>
+          <button id="flip" disabled title="Flip each symbol in place, except front and back posts.">Flip symbol</button>
           <button id="rotate-left" disabled class="icon-button" aria-label="Rotate left 15 degrees" title="Rotate left 15°"><svg class="icon" aria-hidden="true"><use href="#i-rotate"/></svg></button>
           <button id="rotate-right" disabled class="icon-button" aria-label="Rotate right 15 degrees" title="Rotate right 15°"><svg class="icon mirror" aria-hidden="true"><use href="#i-rotate"/></svg></button>
-          <button id="flip" disabled class="icon-button" aria-label="Flip horizontally" title="Flip horizontally"><svg class="icon" aria-hidden="true"><use href="#i-flip"/></svg></button>
           <button id="duplicate-selection" disabled class="icon-button" aria-label="Duplicate selected symbols" title="Duplicate selection"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
           <button id="delete-selection" disabled class="icon-button danger" aria-label="Delete selected symbols" title="Delete selection"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
           <button id="clear-selection" disabled class="icon-button" aria-label="Clear selection" title="Deselect (Esc)"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
@@ -459,6 +464,7 @@
     </div>
     <dl class="shortcuts">
       <dt>Select, draw, pan</dt><dd><kbd>V</kbd> <kbd>B</kbd> <kbd>H</kbd></dd>
+      <dt>Select the active row on the chart</dt><dd><kbd>Ctrl</kbd> + <kbd>A</kbd></dd>
       <dt>Add to selection</dt><dd><kbd>Shift</kbd> + click</dd>
       <dt>Replace a stitch in Draw</dt><dd><kbd>Shift</kbd> + click</dd>
       <dt>Deselect and exit Draw</dt><dd><kbd>Esc</kbd></dd>
